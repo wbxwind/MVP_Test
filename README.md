@@ -24,3 +24,6 @@ La app queda en `http://127.0.0.1:5000`.
 - CV generado: `localStorage['miCoach_CV']`
 
 Al recargar, el chat se rehidrata y la conversación continúa con el contexto guardado.
+
+
+<!-- test -->
