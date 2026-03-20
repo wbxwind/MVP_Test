@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiCoach - Dashboard Navigation</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .home-container {
+            width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .toast {
+            position: fixed; top: 20px; right: -450px;
+            background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+            color: white; padding: 16px 24px; border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(99, 102, 241, 0.4);
+            cursor: pointer; transition: right 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            font-weight: 500; z-index: 1000; display: flex; align-items: center; gap: 12px;
+        }
+        .toast.show { right: 20px; }
+        .toast:hover { transform: scale(1.02); }
+        .toast-icon { font-size: 1.5rem; }
+        .dashboard-content { text-align: center; color: var(--text-muted); max-width: 400px; margin-top: 10px; }
+        .mock-navbar {
+            position: absolute; top: 0; width: 100%; padding: 20px;
+            display: flex; justify-content: center; gap: 40px; border-bottom: 1px solid var(--glass-border);
+            background: rgba(0,0,0,0.2); align-items: center;
+        }
+        .nav-item { color: var(--text-muted); font-weight: 500; cursor: pointer; position: relative; }
+        .nav-item.active { color: white; border-bottom: 2px solid #6366f1; padding-bottom: 4px;}
+        
+        /* New Badge Styles */
+        .bell-container {
+            position: absolute; right: 40px; top: 20px;
+            font-size: 1.5rem; cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .bell-container:hover { transform: scale(1.1); }
+        .badge {
+            position: absolute; top: -5px; right: -8px;
+            background: #ef4444; color: white;
+            font-size: 0.7rem; font-weight: 700;
+            padding: 2px 6px; border-radius: 10px;
+            display: none; /* hidden by default */
+        }
+        .badge.show { display: block; animation: pop 0.3s ease-out; }
+        @keyframes pop {
+            0% { transform: scale(0); }
+            80% { transform: scale(1.2); }
+            100% { transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+    <div class="mock-navbar">
+        <span class="nav-item active">🏠 Dashboard</span>
+        <span class="nav-item">🎙️ Voice Coach (M1)</span>
+        <span class="nav-item">💼 My Jobs (M2)</span>
+
+        <!-- Permanent Notification Bell -->
+        <div class="bell-container" onclick="window.location.href='index.html?auto=true'" title="Go to Coach">
+            🔔<span id="nav-badge" class="badge">0</span>
+        </div>
+    </div>
+
+    <!-- The Auto-Hiding Toast Notification -->
+    <div id="notification-toast" class="toast" onclick="window.location.href='index.html?auto=true'">
+        <span class="toast-icon">🔔</span>
+        <div>
+            <div style="font-size:0.8rem; opacity:0.8; margin-bottom:2px;">MiCoach Assistant</div>
+            <div id="toast-text" style="font-size:0.95rem;">You have new job notifications!</div>
+        </div>
+    </div>
+
+    <div class="home-container">
+        <h1>Overview</h1>
+        <p class="dashboard-content">This page simulates the global view of the app (General Navigation). Module 3 is connected to the brain in the background.</p>
+        
+        <div style="margin-top: 40px; padding: 20px; background: rgba(255,255,255,0.05); border-radius: 12px; text-align: center; border: 1px dashed rgba(255,255,255,0.1);">
+            <p style="font-size: 0.85rem; color: #10b981; font-weight:bold; margin-bottom: 10px;">🟢 Auto-Tracker HR Enabled</p>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">The status of your jobs in Supabase will mutate randomly every <b>60 seconds</b>.<br>Stay on this screen and watch the alert arrive.</p>
+        </div>
+
+        <button onclick="window.location.href='index.html?auto=true'" class="primary-btn" style="margin-top: 30px; width: auto; padding: 12px 24px;">Force visit to Module 3 (Coach)</button>
+    </div>
+
+    <script>
+        const API_URL = 'http://127.0.0.1:8000/api';
+        const toast = document.getElementById('notification-toast');
+        const toastText = document.getElementById('toast-text');
+        const badge = document.getElementById('nav-badge');
+        
+        let previousCount = 0;
+        let toastTimeout;
+
+        async function checkNotifications() {
+            try {
+                const res = await fetch(`${API_URL}/has-updates`);
+                const data = await res.json();
+                
+                const currentCount = data.count || 0;
+
+                // Update the permanent bell badge
+                if (currentCount > 0) {
+                    badge.textContent = currentCount;
+                    badge.classList.add('show');
+                } else {
+                    badge.classList.remove('show');
+                }
+
+                // ONLY show the popup Toast if the count INCREASED (a new status change happened!)
+                if (currentCount > previousCount) {
+                    const diff = currentCount - previousCount;
+                    
+                    if (currentCount === 1) {
+                        toastText.textContent = "You have 1 new job notification!";
+                    } else if (diff > 1) {
+                        toastText.textContent = `You have ${diff} new job notifications! (${currentCount} total pending)`;
+                    } else {
+                        toastText.textContent = `You have a new update! (${currentCount} total pending)`;
+                    }
+
+                    // Show toast
+                    toast.classList.add('show');
+
+                    // Auto-hide toast after 5 seconds
+                    clearTimeout(toastTimeout);
+                    toastTimeout = setTimeout(() => {
+                        toast.classList.remove('show');
+                    }, 5000);
+                }
+
+                // Update state
+                previousCount = currentCount;
+
+            } catch(e) {
+                console.error("Error checking notifications:", e);
+            }
+        }
+
+        setInterval(checkNotifications, 10000); // Polling every 10s is perfect for dynamic UI
+        checkNotifications(); // Check immediately on load
+    </script>
+</body>
+</html>
