@@ -21,6 +21,22 @@ SUPABASE_KEY = os.getenv("SUPABASE_KEY")
 # Initialize Supabase
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
+def generate_vector(text):
+    """
+    Generate a 1536-dimensional vector for the given text.
+    Currently used as a placeholder (returns zeros).
+    """
+    return [0.0] * 1536
+
+def get_system_prompt():
+    """Load the system instruction from the markdown file."""
+    try:
+        with open('system_instruction.md', 'r') as f:
+            return f.read()
+    except Exception as e:
+        print(f"Error loading system_instruction.md: {e}")
+        return "You are a helpful assistant."
+
 @app.route('/')
 def home():
     return render_template('index.html')
@@ -81,156 +97,100 @@ def transcribe():
 def chat():
     data = request.json
     messages = data.get('messages', [])
+    user_input = messages[-1]['content'] if messages else ""
 
-    # Fetch current profile to provide context to the AI
-    profile_resp = supabase.table('profiles').select("*").order('id', desc=True).limit(1).execute()
-    current_nodes = []
-    if profile_resp.data:
-        current_nodes = profile_resp.data[0].get('nodes', []) or []
-    
-    current_profile_context = json.dumps(current_nodes, indent=2)
-
-    system_prompt = {
-        "role": "system",
-        "content": f"""# ROLE
-            You are a Direct Technical Recruiter and Profile Architect. Your goal is to build a high-fidelity, node-based professional profile.
-
-            # CURRENT PROFILE STATE (JSON)
-            {current_profile_context}
-
-            # OBJECTIVE
-            1. If the user provides a skill or experience, ADD it immediately to their profile via a "patch".
-            2. If the user asks to REMOVE a skill or experience, mark the action as "remove" in the "patch" immediately. 
-            3. FOR REMOVALS: Use the exact 'type' and 'value' from the CURRENT PROFILE STATE listed above. If removing an item from a 'history' list, send the specific company name in 'value'.
-            4. IMPORTANT: DO NOT create "log" or "status" nodes (e.g., 'experienced_role_removed'). 
-            5. ONLY use the 7 allowed types listed below. NO HALLUCINATIONS of new types.
-            6. Keep questions minimal. If a user says "I know Python", just add it. Only ask follow-up questions if critical information is missing.
-
-            # SCHEMA RULES (JSONB)
-            Every "patch" must follow this structure:
-            - type: [skill, experience, education, leadership_style, architecture_pref, aspiration, history]
-            - value: The primary data point (e.g., "Kotlin")
-            - action: [add, remove] (DEFAULT: "add")
-            - context: (Optional) Supporting details
-            - level: (Optional) [junior, intermediate, senior, expert]
-
-            # OUTPUT FORMAT (STRICT JSON ONLY)
-            {{
-              "message": "A very brief confirmation or minimal follow-up question.",
-              "headline": "(Optional) New professional headline if relevant.",
-              "experience_years": "(Optional) Total years of experience as an integer.",
-              "patch": [
-                {{"type": "skill", "value": "Example", "action": "add", "context": "...", "level": "..."}},
-                ...
-              ],
-              "profile_complete_percent": 0-100
-            }}
-        """
-    }
-
-    messages_for_ai = [system_prompt] + messages
-
-    url = "https://api.groq.com/openai/v1/chat/completions"
-    headers = {
-        "Authorization": f"Bearer {GROQ_API_KEY}",
-        "Content-Type": "application/json"
-    }
-    payload = {
-        "model": "llama-3.1-8b-instant",
-        "messages": messages_for_ai
-    }
-
-    response = requests.post(url, json=payload, headers=headers, verify=False)
-    result = response.json()
-    print("GROQ RESPONSE:", result)
-    
     try:
-        ai_raw_content = result['choices'][0]['message']['content']
+        # 1. Fetch current profile from Supabase
+        profile_resp = supabase.table('profiles').select("*").order('id', desc=True).limit(1).execute()
+        if not profile_resp.data:
+            return jsonify({"error": "No profile found"}), 404
         
-        # Try to parse the message as JSON
-        try:
-            # Sometimes models wrap JSON in code blocks
-            clean_content = ai_raw_content.strip()
-            if clean_content.startswith("```json"):
-                clean_content = clean_content[7:-3].strip()
-            elif clean_content.startswith("```"):
-                clean_content = clean_content[3:-3].strip()
-                
-            ai_data = json.loads(clean_content)
-            message = ai_data.get("message", ai_raw_content)
-            patch = ai_data.get("patch", [])
-            
-            # Save patch to Supabase profiles table
-            if patch:
-                # Fetch latest profile
-                profile_resp = supabase.table('profiles').select("*").order('id', desc=True).limit(1).execute()
-                if profile_resp.data:
-                    profile = profile_resp.data[0]
-                    profile_id = profile['id']
-                    
-                    # Merge nodes
-                    current_nodes = profile.get('nodes', []) or []
-                    
-                    for new_node in patch:
-                        action = new_node.get('action', 'add')
-                        node_type = new_node.get('type')
-                        node_value = new_node.get('value')
-                        
-                        # Blacklist hallucinated types
-                        if node_type in ['experienced_role_removed', 'experience']:
-                             # AI sometimes hallucinates these as logs; skip adding them
-                             if action == 'add': continue
+        current_profile = profile_resp.data[0]
+        profile_id = current_profile['id']
+        
+        # Prepare context for LLM
+        current_profile_context = {
+            "synthesis": current_profile.get('synthesis', ''),
+            "nodes": current_profile.get('nodes', [])
+        }
 
-                        if action == 'remove':
-                            updated_nodes = []
-                            for n in current_nodes:
-                                # Standard strict match
-                                if (n.get('type') == node_type and n.get('value') == node_value):
-                                    continue # Skip/Remove this node
-                                
-                                # Special case: history with values array
-                                if n.get('type') == 'history' and 'values' in n:
-                                    if node_value in n['values']:
-                                        n['values'] = [v for v in n['values'] if v != node_value]
-                                        # If still has values, keep it. If empty, it will be cleaned up below
-                                        if not n['values']:
-                                            continue 
-                                
-                                updated_nodes.append(n)
-                            current_nodes = updated_nodes
-                        else:
-                            # Standard add
-                            # Avoid duplicates based on type and value
-                            exists = any(n.get('type') == node_type and n.get('value') == node_value for n in current_nodes)
-                            if not exists:
-                                current_nodes.append(new_node)
-                    
-                    # Clean up hallucinated types if they somehow made it in previously
-                    current_nodes = [n for n in current_nodes if n.get('type') not in ['experienced_role_removed', 'experience']]
+        # 2. Call LLM with System Prompt + current_profile + user_input
+        system_prompt_md = get_system_prompt()
+        
+        # Add profile state to system prompt
+        full_system_content = f"{system_prompt_md}\n\n## CURRENT PROFILE STATE\n{json.dumps(current_profile_context, indent=2)}"
+        
+        system_message = {"role": "system", "content": full_system_content}
+        messages_for_ai = [system_message] + [m for m in messages if m['role'] != 'system']
 
-                    # Update profiles table
-                    update_data = {'nodes': current_nodes}
-                    
-                    # Map top-level AI data to profile if present
-                    if ai_data.get('headline'):
-                        update_data['headline'] = ai_data.get('headline')
-                    if ai_data.get('experience_years'):
-                        update_data['experience_years'] = ai_data.get('experience_years')
-                        
-                    supabase.table('profiles').update(update_data).eq('id', profile_id).execute()
-                    
-            return jsonify({
-                "reply": message,
-                "patch": patch,
-                "profile_complete_percent": ai_data.get("profile_complete_percent", 0)
-            })
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": "llama-3.1-8b-instant",
+            "messages": messages_for_ai,
+            "response_format": {"type": "json_object"} # Groq supports JSON mode
+        }
+
+        response = requests.post(url, json=payload, headers=headers, verify=False)
+        result = response.json()
+        
+        ai_raw_content = result['choices'][0]['message']['content']
+        llm_output = json.loads(ai_raw_content)
+        
+        # 3. Parse JSON
+        response_text = llm_output.get('chat_response', "I've updated your profile.")
+        db_cmds = llm_output.get('database_commands', {})
+        
+        # 4. Execute Backend Tasks
+        # A. Save Chat History
+        chat_cmd = db_cmds.get('chat_history_insert', {})
+        if chat_cmd:
+            # Save user message
+            supabase.table('chat_history').insert({
+                'profile_id': profile_id,
+                'role': 'user',
+                'content': user_input
+            }).execute()
+            # Save assistant message
+            supabase.table('chat_history').insert({
+                'profile_id': profile_id,
+                'role': 'assistant',
+                'content': response_text
+            }).execute()
+
+        # B & C. Update Profile (Synthesis + Nodes + Embedding)
+        profile_update = db_cmds.get('profile_update', {})
+        if profile_update:
+            new_synthesis = profile_update.get('synthesis', current_profile.get('synthesis'))
+            new_nodes = profile_update.get('nodes_state', current_profile.get('nodes'))
             
-        except json.JSONDecodeError:
-            # Fallback if AI didn't return valid JSON
-            return jsonify({"reply": ai_raw_content})
+            update_payload = {
+                'synthesis': new_synthesis,
+                'nodes': new_nodes
+            }
             
-    except (KeyError, IndexError):
-        return jsonify({"reply": "API Error. Check the Python terminal."})
+            if profile_update.get('trigger_vectorization'):
+                new_embedding = generate_vector(new_synthesis)
+                update_payload['embedding'] = new_embedding
+            
+            supabase.table('profiles').update(update_payload).eq('id', profile_id).execute()
+            
+        # Prepare response for frontend
+        return jsonify({
+            "reply": response_text,
+            "patch": profile_update.get('nodes_state', []),
+            "headline": current_profile.get('headline'), # LLM doesn't update headline in the new system prompt yet, but we'll keep it for frontend
+            "profile_complete_percent": llm_output.get("profile_complete_percent", 50) # Fallback if not provided
+        })
+
+    except Exception as e:
+        print(f"CHAT ERROR: {e}")
+        import traceback
+        traceback.print_exc()
+        return jsonify({"reply": "API Error. Check the Python terminal."}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5001)

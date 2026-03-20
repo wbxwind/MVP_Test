@@ -61,14 +61,10 @@
                 </button>
             </div>
             
-            <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="grid grid-cols-1 gap-4 mb-6">
                 <div>
                     <p class="text-sm text-gray-500 uppercase font-bold" data-en="Target Role" data-es="Rol Objetivo">Target Role</p>
                     <p class="text-lg text-gray-800 font-medium" id="cv-role">Listening to chat...</p>
-                </div>
-                <div>
-                    <p class="text-sm text-gray-500 uppercase font-bold" data-en="Experience" data-es="Experiencia">Experience</p>
-                    <p class="text-lg text-gray-800 font-medium" id="cv-exp">Waiting...</p>
                 </div>
             </div>
 
@@ -219,11 +215,8 @@
         const container = document.getElementById('cv-experiences');
         if (!cvState.experiences || cvState.experiences.length === 0) {
             container.innerHTML = `<span class="text-gray-400 italic text-sm">${t('waitingForInput')}</span>`;
-            document.getElementById('cv-exp').innerText = '...';
             return;
         }
-        const count = cvState.experiences.length;
-        document.getElementById('cv-exp').innerText = count + (count === 1 ? ' ' + t('position') : ' ' + t('positions'));
         
         const posKey = currentLang === 'en' ? 'position_en' : 'position_es';
         const compKey = currentLang === 'en' ? 'company_en' : 'company_es';
@@ -483,7 +476,7 @@
         });
 
         const data = await response.json();
-        let aiReply = data.reply;
+        let aiReply = data.reply; // Backend now maps chat_response to reply
         messages.push({ "role": "assistant", "content": aiReply });
 
         // Update CV in real-time if patch is provided
@@ -492,85 +485,38 @@
         }
         
         if (data.patch && data.patch.length > 0) {
+            // Clear existing skills to rebuild from the full nodes_state if we want, 
+            // but the current logic appends. Let's make it smarter or keep as is.
+            // The prompt says "nodes_state" is the full array of objects.
+            
+            cvState.hard_skills_en = [];
+            cvState.soft_skills_en = [];
+            cvState.experiences = [];
+
             data.patch.forEach(node => {
-                const action = node.action || 'add';
-                if (node.type === 'skill' || node.type === 'architecture') {
+                if (node.type === 'hard_skill') {
                     let val = node.value;
                     if (node.level) val += ` (${node.level})`;
-                    
-                    if (action === 'remove') {
-                        cvState.hard_skills_en = cvState.hard_skills_en.filter(s => 
-                            s !== node.value && !s.startsWith(node.value + ' (')
-                        );
-                    } else {
-                        if (!cvState.hard_skills_en.includes(val)) cvState.hard_skills_en.push(val);
+                    if (!cvState.hard_skills_en.includes(val)) cvState.hard_skills_en.push(val);
+                } else if (node.type === 'soft_skill') {
+                    if (!cvState.soft_skills_en.includes(node.value)) cvState.soft_skills_en.push(node.value);
+                } else if (node.type === 'experience') {
+                    const company = node.context || 'Unknown Company';
+                    const position = node.value || 'Professional Role';
+                    if (!cvState.experiences.some(e => e.company_en === company && e.position_en === position)) {
+                        cvState.experiences.push({
+                            company_en: company,
+                            position_en: position,
+                            refined_description_en: node.details || 'Core contributions.'
+                        });
                     }
-                } else if (node.type === 'leadership') {
-                    if (action === 'remove') {
-                        cvState.soft_skills_en = cvState.soft_skills_en.filter(s => s !== node.value);
-                    } else {
-                        if (!cvState.soft_skills_en.includes(node.value)) cvState.soft_skills_en.push(node.value);
-                    }
-                } else if (node.type === 'history') {
-                    const companies = node.values || (node.value ? [node.value] : []);
-                    companies.forEach(company => {
-                        if (action === 'remove') {
-                            cvState.experiences = cvState.experiences.filter(e => e.company_en !== company);
-                        } else {
-                            if (!cvState.experiences.some(e => e.company_en === company)) {
-                                cvState.experiences.push({
-                                    company_en: company,
-                                    position_en: 'Team Member',
-                                    refined_description_en: 'Refining through chat...'
-                                });
-                            }
-                        }
-                    });
                 }
             });
             renderCV(cvState);
             saveState();
         }
 
-        if (aiReply.includes('---CV_UPDATE---')) {
-            const parts = aiReply.split('---CV_UPDATE---');
-            const chatText = parts[0].trim();
-            const jsonText = parts[1] ? parts[1].trim() : '';
-
-            try {
-                const cvPartial = JSON.parse(jsonText);
-                updateCV(cvPartial);
-            } catch (e) { }
-
-            chatHistory.innerHTML += `<div class="mb-4"><span class="font-bold text-blue-400">${t('coach')}:</span> <span class="text-gray-200">${chatText}</span></div>`;
-
-        } else {
-            try {
-                // Try to extract JSON if the whole message is JSON
-                let cleanContent = aiReply.trim();
-                if (cleanContent.startsWith("```json")) {
-                    cleanContent = cleanContent.substring(7, cleanContent.length - 3).trim();
-                } else if (cleanContent.startsWith("```")) {
-                    cleanContent = cleanContent.substring(3, cleanContent.length - 3).trim();
-                }
-                
-                const parsed = JSON.parse(cleanContent);
-                aiReply = parsed.message || aiReply;
-                
-                if (parsed.complete_profile || parsed.perfil_completo) {
-                    aiReply = t('completeProfile');
-                }
-            } catch (e) { 
-                // Fallback: check for JSON substring as before
-                try {
-                    const possibleJson = aiReply.substring(aiReply.indexOf('{'), aiReply.lastIndexOf('}') + 1);
-                    const parsed = JSON.parse(possibleJson);
-                    aiReply = parsed.message || aiReply;
-                } catch(e2) {}
-            }
-
-            chatHistory.innerHTML += `<div class="mb-4"><span class="font-bold text-blue-400">${t('coach')}:</span> <span class="text-gray-200">${aiReply}</span></div>`;
-        }
+        chatHistory.innerHTML += `<div class="mb-4"><span class="font-bold text-blue-400">${t('coach')}:</span> <span class="text-gray-200">${aiReply}</span></div>`;
 
         chatHistory.scrollTop = chatHistory.scrollHeight;
     });
@@ -662,19 +608,17 @@
                 cvState.experiences = [];
                 
                 profile.nodes.forEach(node => {
-                    if (node.type === 'skill' || node.type === 'architecture') {
+                    if (node.type === 'hard_skill') {
                         let val = node.value;
                         if (node.level) val += ` (${node.level})`;
                         cvState.hard_skills_en.push(val);
-                    } else if (node.type === 'leadership') {
+                    } else if (node.type === 'soft_skill') {
                         cvState.soft_skills_en.push(node.value);
-                    } else if (node.type === 'history' && node.values) {
-                        node.values.forEach(company => {
-                            cvState.experiences.push({
-                                company_en: company,
-                                position_en: 'Team Member',
-                                refined_description_en: 'Core technical contributions.'
-                            });
+                    } else if (node.type === 'experience') {
+                        cvState.experiences.push({
+                            company_en: node.context || 'Previous Company',
+                            position_en: node.value,
+                            refined_description_en: node.details || 'Core technical contributions.'
                         });
                     }
                 });
