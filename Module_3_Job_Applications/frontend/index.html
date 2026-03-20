@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiCoach - Career Status</title>
+    <!-- Modern Tech Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="glass-container">
+        <!-- Header -->
+        <header>
+            <div class="avatar">
+                <div class="glow-effect"></div>
+                <span class="emoji">🤖</span>
+            </div>
+            <div class="header-info">
+                <h1>MiCoach</h1>
+                <p>Your AI mentor (Module 3)</p>
+            </div>
+            <!-- Hackathon Magic Button to mock actions -->
+            <button id="trigger-magic-btn" class="magic-btn" title="Act like a Company HR">✨ Company Action</button>
+        </header>
+
+        <!-- Chat Area -->
+        <main class="chat-area" id="chat-area">
+            <div class="message ai-message animate-entry shadow-smooth">
+                ¡Hello! I'll be reviewing your applications in the background. Keep focusing on the code, I'll let you
+                know if there are any updates. 🚀
+            </div>
+        </main>
+
+        <!-- Tool / Input Area -->
+        <div class="control-panel">
+            <button id="check-status-btn" class="primary-btn">
+                <span class="icon">🔄</span> Check My Status
+            </button>
+            <div class="system-status">
+                <div class="status-dot"></div>
+                <span>Connected to M3 Backend</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+
+</html>
