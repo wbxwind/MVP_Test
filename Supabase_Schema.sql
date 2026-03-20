@@ -111,7 +111,40 @@ UPDATE public.jobs SET embedding = array_fill(0, ARRAY[1536])::vector;
 
 -- 3. Job Applications
 INSERT INTO public.job_applications (profile_id, job_id, status, is_notified)
-SELECT '11111111-1111-1111-1111-111111111111', id, 'postulated', false
+SELECT '11111111-1111-1111-1111-111111111111', id, 'postulated', true
 FROM public.jobs
 LIMIT 3
+<<<<<<< Module-3
+ON CONFLICT (profile_id, job_id) 
+DO UPDATE SET status = 'postulated', is_notified = true;
+
+-- 1. Add 'synthesis' to profiles
+ALTER TABLE public.profiles 
+ADD COLUMN IF NOT EXISTS synthesis text;
+
+-- 2. Create 'chat_history' table
+CREATE TABLE IF NOT EXISTS public.chat_history (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  profile_id uuid REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
+  role text CHECK (role IN ('user', 'assistant', 'system')),
+  content text NOT NULL,
+  created_at timestamptz DEFAULT now()
+);
+
+-- 3. Add 'ai_pitch' to job_applications
+ALTER TABLE public.job_applications 
+ADD COLUMN IF NOT EXISTS ai_pitch text;
+
+-- 4. Enforce unique applications (Prevents UI duplication bugs)
+-- NOTE: If Jorge already has duplicate applications in his DB, this will fail. 
+-- Tell him to delete duplicates manually first or run: DELETE FROM public.job_applications;
+ALTER TABLE public.job_applications 
+ADD CONSTRAINT unique_profile_job UNIQUE (profile_id, job_id);
+
+-- 5. Backfill synthesis for the existing dummy profile so it doesn't break vectors
+UPDATE public.profiles 
+SET synthesis = 'Trainee developer focused on QA and backend automation. Proficient in Python, SQL, and FastAPI.'
+WHERE id = '11111111-1111-1111-1111-111111111111' AND synthesis IS NULL
+=======
 ON CONFLICT (profile_id, job_id) DO NOTHING;
+>>>>>>> main

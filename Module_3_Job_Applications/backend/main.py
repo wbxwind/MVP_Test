@@ -1,6 +1,7 @@
 import os
 import random
 import json
+import asyncio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -34,21 +35,35 @@ if groq_api_key and groq_api_key != "your_groq_key_here":
 def health_check():
     return {"status": "ok", "module": "M3 - Status Review"}
 
-@app.post("/api/mock-trigger")
+# BACKGROUND AUTOMATION TASK FOR HACKATHON
+async def mock_update_loop():
+    """Executes an automatic update every 30 seconds in the background to simulate HR activity."""
+    print("🚀 [Auto-Mock] Automated loop started. Will update companies every 60s.")
+    while True:
+        await asyncio.sleep(60)
+        try:
+            trigger_mock_update()
+            print("🕒 [Auto-Mock] Job application status updated randomly.")
+        except Exception as e:
+            print(f"🕒 [Auto-Mock Error] {e}")
+
+@app.on_event("startup")
+async def startup_event():
+    # Start the background loop when the server starts
+    asyncio.create_task(mock_update_loop())
+
 def trigger_mock_update():
-    if not supabase: return {"error": "Supabase not configured (Check your .env)"}
+    """Database mutation function (automated)"""
+    if not supabase: return {"error": "Supabase not configured"}
     
     try:
-        # Edit: Allow the DEMO button to work infinite times taking any random application
         response = supabase.table("job_applications").select("*, jobs(company, title)").execute()
         apps = response.data
-        
         if not apps:
             return {"message": "No applications in DB to update."}
             
         target = random.choice(apps)
         
-        # Added "rejected" to the list of possible dynamic outcomes
         new_status = random.choice(["technical_interview", "offer", "cv_review", "rejected"])
         mock_feedbacks = [
             "Strong profile, advance to next round.",
@@ -64,10 +79,21 @@ def trigger_mock_update():
             "is_notified": False
         }).eq("id", target["id"]).execute()
         
-        company_name = target.get("jobs", {}).get("company", "Confidential Company")
-        return {"message": f"Success! Updated {company_name} to {new_status}"}
+        return {"message": "Success"}
     except Exception as e:
+        print(f"Error in mock trigger: {e}")
         return {"error": str(e)}
+
+@app.get("/api/has-updates")
+def has_updates():
+    """Lightweight polling returning the exact count of unnotified applications"""
+    if not supabase: return {"has_updates": False, "count": 0}
+    try:
+        response = supabase.table("job_applications").select("id").eq("is_notified", False).execute()
+        count = len(response.data)
+        return {"has_updates": count > 0, "count": count}
+    except Exception as e:
+        return {"error": str(e), "has_updates": False, "count": 0}
 
 @app.get("/api/check-status")
 def check_status():
@@ -85,10 +111,10 @@ def check_status():
         role_title = app_data.get("jobs", {}).get("title", "Unknown Position")
         status = app_data.get("status", "unknown")
         
-        # Mark as notified right away
+        # Mark as notified immediately
         supabase.table("job_applications").update({"is_notified": True}).eq("id", app_data["id"]).execute()
         
-        # FETCH USER PROFILE NODES dynamically from DB based on profile_id
+        # FETCH USER PROFILE
         profile_id = app_data.get("profile_id")
         profile_context_str = "[]"
         if profile_id:
@@ -127,7 +153,7 @@ def check_status():
         3. NEVER say the raw system status verbatim. Explain what is happening naturally in the conversation.
         4. Act as his strategic ally. Make him feel accompanied in the flow, no matter if the news is good or bad.
         5. Use subtle, natural LATAM phrasing (don't overdo it or sound forced).
-        6. Respond in fluid conversational text. Keep it to 1 concise, powerful paragraph.
+        6. Respond in fluid conversational text, 1 paragraph is enough. Make him feel accompanied in the flow (not forced as well).
         7. NEVER output raw JSON or robotic system text.
         """
         
@@ -135,14 +161,8 @@ def check_status():
             return {"error": "Missing Groq API KEY configuration in .env"}
 
         try:
-            # Call to Groq
             chat_completion = groq_client.chat.completions.create(
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    }
-                ],
+                messages=[{"role": "user", "content": prompt}],
                 model="llama-3.3-70b-versatile",
             )
             ai_message = chat_completion.choices[0].message.content
