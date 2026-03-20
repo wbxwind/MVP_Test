@@ -44,7 +44,7 @@ statusBtn.addEventListener('click', async () => {
 
         if (data.error) {
             addMessage(`Ups, technical problem: ${data.error}`);
-        } else if (data.nuevos_mensajes && data.message) {
+        } else if (data.new_messages && data.message) {
             // The LLM returns the Coach's message
             addMessage(data.message);
         } else {

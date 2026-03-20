@@ -63,10 +63,15 @@ EXECUTE FUNCTION update_updated_at_column();
 -- DUMMY DATA: To have data to test with
 -- =========================================================================
 
--- 1. Create Jorge's profile
-insert into public.profiles (id, full_name, headline) 
-values ('11111111-1111-1111-1111-111111111111', 'Jorge', 'Developer V&V Trainee')
-on conflict (id) do nothing;
+-- 1. Create Jorge's profile with Dummy Nodes for Groq to analyze
+insert into public.profiles (id, full_name, headline, nodes) 
+values (
+  '11111111-1111-1111-1111-111111111111', 
+  'Jorge', 
+  'Developer V&V Trainee',
+  '[{"type": "skill", "value": "Python", "level": "intermediate"}, {"type": "skill", "value": "Test Automation", "level": "junior"}, {"type": "skill", "value": "SQL", "level": "junior"}, {"type": "skill", "value": "FastAPI", "level": "junior"}]'::jsonb
+)
+on conflict (id) do update set nodes = excluded.nodes;
 
 -- 2. Inserting the Dummy Jobs provided by Module 2
 INSERT INTO public.jobs (title, company, description, requirements, location_type)
