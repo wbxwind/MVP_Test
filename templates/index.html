@@ -1,651 +1,514 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>miCoach - Career Navigation</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Liquid Gradient Background -->
+    <link rel="stylesheet" href="/animations/liquidgradient/styles.css?v=1.1">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Glassmorphism Sidebar -->
+    <link rel="stylesheet" href="/animations/glassmorphism/styles.css?v=1.2">
 
     <style>
         @media print {
-            .chat-column { display: none !important; }
-            .cv-column { width: 100% !important; background: white !important; }
-            .action-buttons { display: none !important; }
+            .chat-column {
+                display: none !important;
+            }
+
+            .cv-column {
+                width: 100% !important;
+                background: white !important;
+            }
+
+            .action-buttons {
+                display: none !important;
+            }
+        }
+
+        /* Loading Overlay */
+        #loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(4px);
+        }
+
+        #loader-overlay.no-blur {
+            backdrop-filter: none;
+        }
+
+        .loader {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            animation: rotAnim 750ms ease-in-out infinite;
+        }
+
+        .loader::before,
+        .loader::after {
+            content: "";
+            position: absolute;
+            width: 25%;
+            height: 25%;
+            top: 0;
+            left: 0;
+            border-radius: 50%;
+            background-color: #ffffff;
+            box-shadow: 0 0 40px #7aa8ff, 0 0 10px #7aa8ff;
+        }
+
+        .loader::after {
+            top: unset;
+            left: unset;
+            bottom: 0;
+            right: 0;
+        }
+
+        @keyframes rotAnim {
+            0% {
+                rotate: 0deg;
+            }
+
+            100% {
+                rotate: 360deg;
+            }
         }
     </style>
 </head>
-<body class="bg-gray-100 h-screen flex font-sans">
-    
 
+<body>
 
-    <div class="w-1/2 bg-gray-900 text-white flex flex-col p-6 border-r border-gray-700 shadow-xl z-10 chat-column">
-        <div class="mb-6 flex items-center gap-4">
-            <div>
-                <h2 class="text-2xl font-bold text-blue-400">Digital Coach</h2>
-                <p class="text-gray-400 text-sm">Career Navigation Assistant</p>
-            </div>
-        </div>
-        
-        <div id="chat-history" class="flex-1 overflow-y-auto bg-gray-800 p-4 rounded-lg mb-4 border border-gray-700 shadow-inner">
-            <div class="mb-4">
-                <span class="font-bold text-blue-400">Coach:</span> 
-                <span class="text-gray-200">Hi team! I'm ready to build your Dynamic Skills Map. What is your current role and how many years of experience do you have?</span>
-            </div>
-        </div>
-
-        <div class="flex gap-2">
-            <button id="mic-btn" title="Speak to chatbot" class="bg-gray-700 hover:bg-gray-600 transition p-3 rounded font-bold shadow-lg flex items-center justify-center">
-                <svg id="mic-icon" xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-                </svg>
-            </button>
-            <input type="text" id="user-input" class="flex-1 p-3 rounded bg-gray-800 text-white border border-gray-600 focus:outline-none focus:border-green-400" placeholder="Type or speak your message here...">
-            <button id="send-btn" class="bg-blue-600 hover:bg-blue-500 transition px-6 py-3 rounded font-bold shadow-lg">Send</button>
-        </div>
+    <div id="loader-overlay">
+        <div class="loader"></div>
     </div>
 
-    <div class="w-1/2 bg-gray-50 p-8 overflow-y-auto cv-column">
-        <div class="flex justify-between items-center mb-6">
-            <div class="flex items-center gap-3">
-                <h2 class="text-3xl font-bold text-gray-800">Dynamic CV Map</h2>
-            </div>
-            <button onclick="localStorage.removeItem('miCoach_CV'); window.location.reload();" class="text-sm text-red-400 hover:text-red-600 underline">Start Over</button>
-            <span class="bg-yellow-200 text-yellow-800 text-xs font-bold px-3 py-1 rounded-full border border-yellow-300">Drafting...</span>
-        </div>
+    <div class="glass-container">
         
-        <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200">
-            <div class="flex justify-between items-center border-b border-gray-200 pb-3 mb-4">
-                <h3 class="text-xl font-semibold text-gray-800">Professional Profile</h3>
-                <button id="lang-toggle" class="text-sm bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1 rounded transition">
-                    ES
-                </button>
+        <!-- Left: Chat Section (60%) -->
+        <div class="chat-section">
+            <div class="logo-container">
+                <img src="/static/assets/logos/miCoach_logo.png" alt="miCoach" class="main-logo">
             </div>
             
-            <div class="grid grid-cols-1 gap-4 mb-6">
-                <div>
-                    <p class="text-sm text-gray-500 uppercase font-bold" data-en="Target Role" data-es="Rol Objetivo">Target Role</p>
-                    <p class="text-lg text-gray-800 font-medium" id="cv-role">Listening to chat...</p>
+            <div id="chat-history" class="chat-scroll">
+                <!-- Initial message -->
+                <div class="message-row coach">
+                    <div class="bubble">
+                        Hi! I'm ready to build your Dynamic Skills Map. What is your current role and how many years of experience do you have?
+                    </div>
                 </div>
             </div>
 
-            <h4 class="font-bold text-gray-700 mb-3" data-en="Work Experience" data-es="Experiencia Laboral">Work Experience</h4>
-            <div id="cv-experiences" class="mb-6">
-                <span class="text-gray-400 italic text-sm">Waiting for input...</span>
-            </div>
-            
-            <h4 class="font-bold text-gray-700 mb-3" data-en="Hard Skills" data-es="Habilidades Técnicas">Hard Skills</h4>
-            <div class="flex flex-wrap gap-2 mb-6" id="cv-hard-skills">
-                <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-md text-sm border border-gray-200 italic">Waiting for input...</span>
-            </div>
-
-            <h4 class="font-bold text-gray-700 mb-3" data-en="Soft Skills" data-es="Habilidades Blandas">Soft Skills</h4>
-            <div class="flex flex-wrap gap-2" id="cv-soft-skills">
-                 <span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-md text-sm border border-gray-200 italic">Waiting for input...</span>
+            <div class="input-area">
+                <div class="input-wrapper">
+                    <button id="mic-btn" title="Speak to chatbot" class="text-white/40 hover:text-white transition p-1">
+                        <i id="mic-icon" class="fas fa-microphone text-lg"></i>
+                    </button>
+                    <textarea id="user-input" placeholder="Message miCoach..." autocomplete="off" rows="1"></textarea>
+                    <button id="send-btn" title="Send message" class="send-icon-btn">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
             </div>
         </div>
 
-        <div class="action-buttons mt-8 flex gap-4 justify-center">
-            <button onclick="window.print()" class="bg-gray-800 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg shadow-lg">
-                Download CV (PDF)
-            </button>
-            <button id="btn-match" class="hidden bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-6 rounded-lg shadow-lg">
-                Find Market Matches
-            </button>
+        <!-- Right: Profile Section (40%) -->
+        <div class="profile-section">
+            <div class="profile-header">
+                <h2>Professional Profile</h2>
+            </div>
+
+            <div class="profile-scroll">
+                <div class="grid grid-cols-2 gap-6 mb-8 px-6 pt-4">
+                    <div>
+                        <p class="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1" data-en="Target Role" data-es="Rol Objetivo">Target Role</p>
+                        <p class="text-xs text-gray-200 font-semibold" id="cv-role">Listening...</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1" data-en="Experience" data-es="Experiencia">Experience</p>
+                        <p class="text-xs text-gray-200 font-semibold" id="cv-exp">Waiting...</p>
+                    </div>
+                </div>
+
+                <div class="px-6 pb-20">
+                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2" data-en="Work Experience" data-es="Experiencia Laboral">Work Experience</h4>
+                    <div id="cv-experiences" class="mb-8 pl-1">
+                        <span class="text-gray-600 italic text-[11px]">Waiting for input...</span>
+                    </div>
+
+                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2" data-en="Hard Skills" data-es="Habilidades Técnicas">Hard Skills</h4>
+                    <div class="flex flex-wrap gap-2 mb-8" id="cv-hard-skills">
+                        <span class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">Waiting for input...</span>
+                    </div>
+
+                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2" data-en="Soft Skills" data-es="Habilidades Blandas">Soft Skills</h4>
+                    <div class="flex flex-wrap gap-2" id="cv-soft-skills">
+                        <span class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">Waiting for input...</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Profile Panel Footer (Anchored) -->
+            <div class="profile-footer">
+                <div onclick="window.print()" class="btn-action btn-download">
+                    Download PDF
+                </div>
+                <button id="btn-match" class="btn-action btn-match hidden">
+                    Market Matches
+                </button>
+            </div>
         </div>
     </div>
+    <script>
+        const sendBtn = document.getElementById('send-btn');
+        const userInput = document.getElementById('user-input');
+        const chatHistory = document.getElementById('chat-history');
 
-<script>
-    const sendBtn = document.getElementById('send-btn');
-    const userInput = document.getElementById('user-input');
-    const chatHistory = document.getElementById('chat-history');
-    const langToggle = document.getElementById('lang-toggle');
+        let messages = [];
+        let cvState = {
+            target_role_en: null,
+            experiences: [],
+            hard_skills_en: [],
+            soft_skills_en: []
+        };
 
-    let messages = [];
-    let currentLang = 'en';
-
-    const translations = {
-        en: {
+        const translations = {
             targetRole: "Target Role",
             experience: "Experience",
             workExperience: "Work Experience",
             hardSkills: "Hard Skills",
             softSkills: "Soft Skills",
             waitingForInput: "Waiting for input...",
-            listeningToChat: "Listening to chat...",
+            listeningToChat: "Listening...",
             position: "position",
             positions: "positions",
-            coach: "Coach",
-            you: "You",
-            startOver: "Start Over",
-            downloadCV: "Download CV (PDF)",
-            findMarketMatches: "Find Market Matches",
-            professionalProfile: "Professional Profile",
-            completeProfile: "Your Dynamic Skills Map is ready! Check the right panel. Now let's search for job openings.",
-            removedThisSession: "Removed this session (click to restore):",
+            completeProfile: "Your Professional Profile is ready! Check the right panel. Now let's search for job openings.",
             remove: "Remove",
-            restored: "Restored",
-            removeQuestion: "remove?",
-            clickToRemove: "Click to remove",
-            clickAgainToRemove: "Click again to remove",
-            removedClickRestore: "Skill removed — click to restore",
             apiError: "API Error. Check the Python terminal."
-        },
-        es: {
-            targetRole: "Rol Objetivo",
-            experience: "Experiencia",
-            workExperience: "Experiencia Laboral",
-            hardSkills: "Habilidades Técnicas",
-            softSkills: "Habilidades Blandas",
-            waitingForInput: "Esperando información...",
-            listeningToChat: "Escuchando...",
-            position: "posición",
-            positions: "posiciones",
-            coach: "Coach",
-            you: "Tú",
-            startOver: "Empezar de cero",
-            downloadCV: "Descargar CV (PDF)",
-            findMarketMatches: "Buscar Vacantes",
-            professionalProfile: "Perfil Profesional",
-            completeProfile: "¡He terminado de armar tu Dynamic Skills Map! Revisa el panel derecho. Ya podemos buscar vacantes.",
-            removedThisSession: "Quitadas esta sesión (click para recuperar):",
-            remove: "Quitar",
-            restored: "Restaurado",
-            removeQuestion: "quitar?",
-            clickToRemove: "Click para quitar",
-            clickAgainToRemove: "Click de nuevo para quitar",
-            removedClickRestore: "Habilidad removida — click para recuperar",
-            apiError: "Error de API. Revisa la terminal de Python."
-        }
-    };
-
-    function t(key) {
-        return translations[currentLang][key];
-    }
-
-    let cvState = {
-        target_role_en: null,
-        target_role_es: null,
-        experiences: [],
-        hard_skills_en: [],
-        hard_skills_es: [],
-        soft_skills_en: [],
-        soft_skills_es: []
-    };
-
-    const skillsPendingRemoval = new Set();
-    const skillsRemoved = new Set();
-
-    function getSkillKey(type, skill) {
-        return type + ':' + skill;
-    }
-
-    function saveState() {
-        const toSave = {
-            target_role_en: cvState.target_role_en,
-            target_role_es: cvState.target_role_es,
-            experiences: cvState.experiences.map(exp => ({
-                position_en: exp.position_en,
-                position_es: exp.position_es,
-                company_en: exp.company_en,
-                company_es: exp.company_es,
-                refined_description_en: exp.refined_description_en,
-                refined_description_es: exp.refined_description_es
-            })),
-            hard_skills_en: cvState.hard_skills_en.filter(s => !skillsRemoved.has(getSkillKey('hard', s))),
-            hard_skills_es: cvState.hard_skills_es.filter(s => !skillsRemoved.has(getSkillKey('hard', s))),
-            soft_skills_en: cvState.soft_skills_en.filter(s => !skillsRemoved.has(getSkillKey('soft', s))),
-            soft_skills_es: cvState.soft_skills_es.filter(s => !skillsRemoved.has(getSkillKey('soft', s)))
         };
-        localStorage.setItem('miCoach_CV', JSON.stringify(toSave));
-    }
 
-    function deleteExperience(idx) {
-        cvState.experiences.splice(idx, 1);
-        cvState.hard_skills_en.splice(idx, 1);
-        cvState.hard_skills_es.splice(idx, 1);
-        cvState.soft_skills_en.splice(idx, 1);
-        cvState.soft_skills_es.splice(idx, 1);
-        saveState();
-        renderExperiences();
-        const deletedMsg = `[System: The user deleted the experience at index ${idx}. Current experiences are: ${JSON.stringify(cvState.experiences)}]`;
-        messages.push({ role: 'system', content: deletedMsg });
-    }
+        function t(key) { return translations[key]; }
 
-    function renderExperiences() {
-        const container = document.getElementById('cv-experiences');
-        if (!cvState.experiences || cvState.experiences.length === 0) {
-            container.innerHTML = `<span class="text-gray-400 italic text-sm">${t('waitingForInput')}</span>`;
-            return;
-        }
-        
-        const posKey = currentLang === 'en' ? 'position_en' : 'position_es';
-        const compKey = currentLang === 'en' ? 'company_en' : 'company_es';
-        const descKey = currentLang === 'en' ? 'refined_description_en' : 'refined_description_es';
-        
-        let html = '';
-        cvState.experiences.forEach((exp, idx) => {
-            const position = exp[posKey] || exp.position_en || '';
-            const company = exp[compKey] || exp.company_en || '';
-            const description = exp[descKey] || exp.refined_description_en || '';
-            
-            if (position || company) {
-                html += `
-                    <div class="mb-4 border-l-4 border-blue-500 pl-4 relative group">
-                        <button onclick="deleteExperience(${idx})" title="Delete experience"
-                            class="absolute top-0 right-0 text-xs text-red-400 hover:text-red-600 opacity-0 group-hover:opacity-100 transition-opacity px-2 py-1 font-bold">
-                            ✕ ${t('remove')}
-                        </button>
-                        <h4 class="text-lg font-bold text-gray-800">${position}</h4>
-                        <p class="text-sm text-blue-600 font-semibold mb-2">${company}</p>
-                        <p class="text-gray-600 text-sm leading-relaxed">${description}</p>
-                    </div>`;
-            }
-        });
-        container.innerHTML = html;
-    }
+        const loaderOverlay = document.getElementById('loader-overlay');
+        function showLoader() { loaderOverlay.style.display = 'flex'; }
+        function hideLoader() { loaderOverlay.style.display = 'none'; }
 
-    function updateCV(cv) {
-        if (cv.target_role_en && cv.target_role_en !== 'null') {
-            cvState.target_role_en = cv.target_role_en;
-            document.getElementById('cv-role').innerText = cvState.target_role_en;
-        }
-        if (cv.target_role_es && cv.target_role_es !== 'null') {
-            cvState.target_role_es = cv.target_role_es;
+        const skillsPendingRemoval = new Set();
+        const skillsRemoved = new Set();
+
+        function saveState() {
+            const toSave = {
+                target_role_en: cvState.target_role_en,
+                experiences: cvState.experiences,
+                hard_skills_en: cvState.hard_skills_en.filter(s => !skillsRemoved.has('hard:' + s)),
+                soft_skills_en: cvState.soft_skills_en.filter(s => !skillsRemoved.has('soft:' + s))
+            };
+            localStorage.setItem('miCoach_CV', JSON.stringify(toSave));
         }
 
-        if (cv.experiences && cv.experiences.length > 0) {
-            cv.experiences.forEach(incoming => {
-                const posEn = incoming.position_en || incoming.position || incoming.puesto || '';
-                const posEs = incoming.position_es || incoming.puesto || posEn;
-                const compEn = incoming.company_en || incoming.company || incoming.empresa || '';
-                const compEs = incoming.company_es || incoming.empresa || compEn;
-                const descEn = incoming.refined_description_en || incoming.refined_description || incoming.descripcion_refinada || '';
-                const descEs = incoming.refined_description_es || incoming.descripcion_refinada || descEn;
-                
-                if (!posEn && !compEn) return;
-                const alreadyExists = cvState.experiences.some(
-                    existing => (existing.position_en === posEn || existing.position_es === posEs) && 
-                                (existing.company_en === compEn || existing.company_es === compEs)
-                );
-                if (!alreadyExists) {
-                    cvState.experiences.push({
-                        position_en: posEn,
-                        position_es: posEs,
-                        company_en: compEn,
-                        company_es: compEs,
-                        refined_description_en: descEn,
-                        refined_description_es: descEs
-                    });
-                } else {
-                    const idx = cvState.experiences.findIndex(
-                        e => (e.position_en === posEn || e.position_es === posEs) && 
-                             (e.company_en === compEn || e.company_es === compEs)
-                    );
-                    if (idx !== -1 && descEn) {
-                        cvState.experiences[idx].refined_description_en = descEn;
-                        cvState.experiences[idx].refined_description_es = descEs;
-                    }
-                }
-            });
+        function deleteExperience(idx) {
+            cvState.experiences.splice(idx, 1);
+            saveState();
             renderExperiences();
         }
 
-        const hardEn = cv.hard_skills_en || cv.hard_skills || [];
-        const hardEs = cv.hard_skills_es || cv.hard_skills || [];
-        if (hardEn.length > 0) {
-            hardEn.forEach(s => {
-                if (!cvState.hard_skills_en.includes(s)) cvState.hard_skills_en.push(s);
-            });
-            hardEs.forEach(s => {
-                if (!cvState.hard_skills_es.includes(s)) cvState.hard_skills_es.push(s);
-            });
-            renderSkills('hard');
-        }
-
-        const softEn = cv.soft_skills_en || cv.soft_skills || [];
-        const softEs = cv.soft_skills_es || cv.soft_skills || [];
-        if (softEn.length > 0) {
-            softEn.forEach(s => {
-                if (!cvState.soft_skills_en.includes(s)) cvState.soft_skills_en.push(s);
-            });
-            softEs.forEach(s => {
-                if (!cvState.soft_skills_es.includes(s)) cvState.soft_skills_es.push(s);
-            });
-            renderSkills('soft');
-        }
-
-        saveState();
-    }
-
-    function clickSkill(type, skill) {
-        const key = type + ':' + skill;
-        if (skillsRemoved.has(key)) {
-            skillsRemoved.delete(key);
-            skillsPendingRemoval.delete(key);
-        } else if (skillsPendingRemoval.has(key)) {
-            skillsPendingRemoval.delete(key);
-            skillsRemoved.add(key);
-            saveState();
-        } else {
-            skillsPendingRemoval.add(key);
-        }
-        renderSkills(type);
-    }
-
-    function renderSkills(type) {
-        const containerId = type === 'hard' ? 'cv-hard-skills' : 'cv-soft-skills';
-        const skillsEn = type === 'hard' ? cvState.hard_skills_en : cvState.soft_skills_en;
-        const skillsEs = type === 'hard' ? cvState.hard_skills_es : cvState.soft_skills_es;
-        const container = document.getElementById(containerId);
-
-        const skills = currentLang === 'en' ? skillsEn : skillsEs;
-        
-        if (!skills || skills.length === 0) {
-            container.innerHTML = `<span class="bg-gray-100 text-gray-500 px-3 py-1 rounded-md text-sm border border-gray-200 italic">${t('waitingForInput')}</span>`;
-            return;
-        }
-
-        const activeSkills = skills.filter(s => !skillsRemoved.has(type + ':' + s));
-        const removedSkills = skills.filter(s => skillsRemoved.has(type + ':' + s));
-
-        const baseColor = type === 'hard'
-            ? { bg: 'bg-blue-100', text: 'text-blue-800', border: 'border-blue-200' }
-            : { bg: 'bg-green-100', text: 'text-green-800', border: 'border-green-200' };
-
-        function buildChip(s, idx) {
-            const key = type + ':' + s;
-            const isPending = skillsPendingRemoval.has(key);
-            const isRemoved = skillsRemoved.has(key);
-
-            if (isRemoved) {
-                return `<span
-                    onclick="clickSkill('${type}', '${s.replace(/'/g, "\\'")}')"
-                    title="${t('removedClickRestore')}"
-                    class="inline-flex items-center gap-1 px-3 py-1 rounded-md text-sm border cursor-pointer select-none
-                           bg-red-50 text-red-400 border-red-200 line-through opacity-60
-                           hover:opacity-90 transition-all"
-                ><span>✓ ${s}</span><span class="text-xs font-normal no-underline" style="text-decoration:none">&nbsp;↩</span></span>`;
-            } else if (isPending) {
-                return `<span
-                    onclick="clickSkill('${type}', '${s.replace(/'/g, "\\'")}')"
-                    title="${t('clickAgainToRemove')}"
-                    class="inline-flex items-center gap-1 px-3 py-1 rounded-md text-sm border cursor-pointer select-none
-                           bg-orange-100 text-orange-700 border-orange-300
-                           ring-2 ring-orange-400 transition-all animate-pulse"
-                >${s} <span class="text-xs font-semibold">× ${t('removeQuestion')}</span></span>`;
-            } else {
-                return `<span
-                    onclick="clickSkill('${type}', '${s.replace(/'/g, "\\'")}')"
-                    title="${t('clickToRemove')}"
-                    class="inline-flex items-center px-3 py-1 rounded-md text-sm border cursor-pointer select-none
-                           ${baseColor.bg} ${baseColor.text} ${baseColor.border}
-                           hover:bg-orange-50 hover:text-orange-600 hover:border-orange-300 transition-colors"
-                >${s}</span>`;
+        function renderExperiences() {
+            const container = document.getElementById('cv-experiences');
+            if (!cvState.experiences || cvState.experiences.length === 0) {
+                container.innerHTML = `<span class="text-gray-600 italic text-[11px]">${t('waitingForInput')}</span>`;
+                document.getElementById('cv-exp').innerText = '...';
+                return;
             }
-        }
+            const count = cvState.experiences.length;
+            document.getElementById('cv-exp').innerText = count + (count === 1 ? ' ' + t('position') : ' ' + t('positions'));
 
-        let html = activeSkills.map((s, i) => buildChip(s, i)).join('');
+            let html = '';
+            cvState.experiences.forEach((exp, idx) => {
+                const position = exp.position_en || 'Team Member';
+                const company = exp.company_en || '';
+                const description = exp.refined_description_en || '';
 
-        if (removedSkills.length > 0) {
-            html += `<div class="w-full mt-2 pt-2 border-t border-dashed border-gray-300 flex flex-wrap gap-2">`;
-            html += `<span class="text-xs text-gray-400 italic w-full">${t('removedThisSession')}</span>`;
-            html += removedSkills.map((s, i) => buildChip(s, i)).join('');
-            html += `</div>`;
-        }
-
-        container.innerHTML = html;
-    }
-
-    function renderCV(cv) {
-        cvState = cv;
-        if (!cvState.experiences) cvState.experiences = [];
-        if (!cvState.hard_skills_en) cvState.hard_skills_en = [];
-        if (!cvState.hard_skills_es) cvState.hard_skills_es = [];
-        if (!cvState.soft_skills_en) cvState.soft_skills_en = [];
-        if (!cvState.soft_skills_es) cvState.soft_skills_es = [];
-
-        const targetRole = currentLang === 'en' ? cvState.target_role_en : cvState.target_role_es;
-        if (targetRole && targetRole !== 'null') {
-            document.getElementById('cv-role').innerText = targetRole;
-        } else if (cvState.target_role_en && cvState.target_role_en !== 'null') {
-            document.getElementById('cv-role').innerText = cvState.target_role_en;
-        }
-        renderExperiences();
-        renderSkills('hard');
-        renderSkills('soft');
-        document.getElementById('btn-match').classList.remove('hidden');
-    }
-
-    function updateLabels() {
-        document.querySelectorAll('[data-en][data-es]').forEach(el => {
-            el.innerText = el.getAttribute('data-' + currentLang);
-        });
-
-        const targetRole = currentLang === 'en' ? cvState.target_role_en : cvState.target_role_es;
-        document.getElementById('cv-role').innerText = targetRole || t('listeningToChat');
-        
-        const expLabel = document.querySelector('#cv-exp').previousElementSibling;
-        if (expLabel) expLabel.innerText = t('experience');
-
-        const headers = {
-            'Work Experience': t('workExperience'),
-            'Hard Skills': t('hardSkills'),
-            'Soft Skills': t('softSkills')
-        };
-        
-        document.querySelectorAll('h4.font-bold').forEach(h4 => {
-            const key = h4.getAttribute('data-en');
-            if (key && headers[key]) {
-                h4.innerText = headers[key];
-            }
-        });
-
-        document.getElementById('lang-toggle').innerText = currentLang === 'en' ? 'ES' : 'EN';
-
-        const startOverBtn = document.querySelector('.underline');
-        if (startOverBtn) startOverBtn.innerText = t('startOver');
-
-        const downloadBtn = document.querySelector('.action-buttons button:first-child');
-        if (downloadBtn) downloadBtn.innerText = t('downloadCV');
-
-        const matchBtn = document.getElementById('btn-match');
-        if (matchBtn) matchBtn.innerText = t('findMarketMatches');
-
-        renderExperiences();
-        renderSkills('hard');
-        renderSkills('soft');
-    }
-
-    langToggle.addEventListener('click', () => {
-        currentLang = currentLang === 'en' ? 'es' : 'en';
-        updateLabels();
-    });
-
-    sendBtn.addEventListener('click', async () => {
-        const text = userInput.value.trim();
-        if (!text) return;
-
-        chatHistory.innerHTML += `<div class="mb-4 text-right"><span class="font-bold text-green-400">${t('you')}:</span> <span class="text-gray-200">${text}</span></div>`;
-        userInput.value = '';
-        messages.push({ "role": "user", "content": text });
-
-        const response = await fetch('/api/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ messages: messages })
-        });
-
-        const data = await response.json();
-        let aiReply = data.reply; // Backend now maps chat_response to reply
-        messages.push({ "role": "assistant", "content": aiReply });
-
-        // Update CV in real-time if patch is provided
-        if (data.headline) {
-            cvState.target_role_en = data.headline;
-        }
-        
-        if (data.patch && data.patch.length > 0) {
-            // Clear existing skills to rebuild from the full nodes_state if we want, 
-            // but the current logic appends. Let's make it smarter or keep as is.
-            // The prompt says "nodes_state" is the full array of objects.
-            
-            cvState.hard_skills_en = [];
-            cvState.soft_skills_en = [];
-            cvState.experiences = [];
-
-            data.patch.forEach(node => {
-                if (node.type === 'hard_skill') {
-                    let val = node.value;
-                    if (node.level) val += ` (${node.level})`;
-                    if (!cvState.hard_skills_en.includes(val)) cvState.hard_skills_en.push(val);
-                } else if (node.type === 'soft_skill') {
-                    if (!cvState.soft_skills_en.includes(node.value)) cvState.soft_skills_en.push(node.value);
-                } else if (node.type === 'experience') {
-                    const company = node.context || 'Unknown Company';
-                    const position = node.value || 'Professional Role';
-                    if (!cvState.experiences.some(e => e.company_en === company && e.position_en === position)) {
-                        cvState.experiences.push({
-                            company_en: company,
-                            position_en: position,
-                            refined_description_en: node.details || 'Core contributions.'
-                        });
-                    }
-                }
+                html += `
+                <div class="mb-4 border-l-2 border-blue-500/50 pl-3 relative group">
+                    <button onclick="deleteExperience(${idx})" class="absolute top-0 right-0 text-[10px] text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                        ✕
+                    </button>
+                    <h5 class="text-sm font-bold text-gray-100">${position}</h5>
+                    <p class="text-[11px] text-blue-400 font-medium mb-1">${company}</p>
+                    <p class="text-[11px] text-gray-400 leading-snug">${description}</p>
+                </div>`;
             });
-            renderCV(cvState);
-            saveState();
+            container.innerHTML = html;
         }
 
-        chatHistory.innerHTML += `<div class="mb-4"><span class="font-bold text-blue-400">${t('coach')}:</span> <span class="text-gray-200">${aiReply}</span></div>`;
+        function updateCV(cv) {
+            if (cv.target_role_en && cv.target_role_en !== 'null') {
+                cvState.target_role_en = cv.target_role_en;
+                document.getElementById('cv-role').innerText = cvState.target_role_en;
+            }
 
-        chatHistory.scrollTop = chatHistory.scrollHeight;
-    });
+            if (cv.experiences && cv.experiences.length > 0) {
+                cv.experiences.forEach(incoming => {
+                    const pos = incoming.position_en || incoming.position || '';
+                    const comp = incoming.company_en || incoming.company || '';
+                    if (!pos && !comp) return;
 
-    // Enhanced Speech to Text with Groq Whisper
-    const micBtn = document.getElementById('mic-btn');
-    let mediaRecorder;
-    let audioChunks = [];
-    let isRecording = false;
-
-    async function startRecording() {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(stream);
-            audioChunks = [];
-
-            mediaRecorder.ondataavailable = (event) => {
-                audioChunks.push(event.data);
-            };
-
-            mediaRecorder.onstop = async () => {
-                const audioBlob = new Blob(audioChunks, { type: 'audio/webm' });
-                const formData = new FormData();
-                formData.append('audio', audioBlob, 'record.webm');
-
-                micBtn.classList.remove('bg-red-600', 'animate-pulse');
-                micBtn.classList.add('bg-blue-400'); // Indicate transcribing
-                userInput.placeholder = "Transcribing...";
-
-                try {
-                    const response = await fetch('/api/transcribe', {
-                        method: 'POST',
-                        body: formData
-                    });
-                    const data = await response.json();
-                    if (data.text) {
-                        userInput.value = data.text;
-                        // Optionally auto-send
-                        // sendBtn.click();
-                    }
-                } catch (e) {
-                    console.error("Transcription error:", e);
-                } finally {
-                    micBtn.classList.remove('bg-blue-400');
-                    micBtn.classList.add('bg-gray-700');
-                    userInput.placeholder = "Type or speak your message here...";
-                }
-                
-                // Stop all tracks to release microphone
-                stream.getTracks().forEach(track => track.stop());
-            };
-
-            mediaRecorder.start();
-            isRecording = true;
-            micBtn.classList.add('bg-red-600', 'animate-pulse');
-            micBtn.classList.remove('bg-gray-700');
-        } catch (err) {
-            console.error("Microphone access denied:", err);
-            alert("Microphone access is required for voice chat.");
-        }
-    }
-
-    micBtn.addEventListener('click', () => {
-        if (isRecording) {
-            mediaRecorder.stop();
-            isRecording = false;
-        } else {
-            startRecording();
-        }
-    });
-
-    userInput.addEventListener('keypress', function (e) {
-        if (e.key === 'Enter') sendBtn.click();
-    });
-
-    async function loadProfile() {
-        try {
-            const response = await fetch('/api/get_profile');
-            if (!response.ok) return;
-            const profile = await response.json();
-            
-            // Map profile data to cvState
-            cvState.target_role_en = profile.headline;
-            
-            // Map nodes to skills and history
-            if (profile.nodes) {
-                cvState.hard_skills_en = [];
-                cvState.soft_skills_en = [];
-                cvState.experiences = [];
-                
-                profile.nodes.forEach(node => {
-                    if (node.type === 'hard_skill') {
-                        let val = node.value;
-                        if (node.level) val += ` (${node.level})`;
-                        cvState.hard_skills_en.push(val);
-                    } else if (node.type === 'soft_skill') {
-                        cvState.soft_skills_en.push(node.value);
-                    } else if (node.type === 'experience') {
+                    const exists = cvState.experiences.some(e => e.position_en === pos && e.company_en === comp);
+                    if (!exists) {
                         cvState.experiences.push({
-                            company_en: node.context || 'Previous Company',
-                            position_en: node.value,
-                            refined_description_en: node.details || 'Core technical contributions.'
+                            position_en: pos,
+                            company_en: comp,
+                            refined_description_en: incoming.refined_description_en || ''
                         });
                     }
                 });
+                renderExperiences();
             }
-            
-            // Update the UI
-            if (profile.experience_years) {
-                document.getElementById('cv-exp').innerText = profile.experience_years + ' ' + t('positions'); // Reusing label for years for now or custom logic
-                // Actually the current index.html uses cv-exp for "X positions" based on experiences.length
-                // Let's adjust it to show years if years are provided.
-            }
-            
-            renderCV(cvState);
-            saveState();
-        } catch (e) {
-            console.error("Error loading profile:", e);
-        }
-    }
 
-    window.onload = function () {
-        const savedCV = localStorage.getItem('miCoach_CV');
-        if (savedCV) {
-            renderCV(JSON.parse(savedCV));
+            if (cv.hard_skills_en) {
+                cv.hard_skills_en.forEach(s => {
+                    if (!cvState.hard_skills_en.includes(s)) cvState.hard_skills_en.push(s);
+                });
+                renderSkills('hard');
+            }
+
+            if (cv.soft_skills_en) {
+                cv.soft_skills_en.forEach(s => {
+                    if (!cvState.soft_skills_en.includes(s)) cvState.soft_skills_en.push(s);
+                });
+                renderSkills('soft');
+            }
+            saveState();
         }
-        loadProfile(); // Always try to sync with Supabase
-    };
-</script>
+
+        function clickSkill(type, skill) {
+            const key = type + ':' + skill;
+            if (skillsPendingRemoval.has(key)) {
+                skillsPendingRemoval.delete(key);
+                skillsRemoved.add(key);
+                saveState();
+            } else {
+                skillsPendingRemoval.add(key);
+            }
+            renderSkills(type);
+        }
+
+        function renderSkills(type) {
+            const containerId = type === 'hard' ? 'cv-hard-skills' : 'cv-soft-skills';
+            const skills = type === 'hard' ? cvState.hard_skills_en : cvState.soft_skills_en;
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            if (!skills || skills.length === 0) {
+                container.innerHTML = `<span class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">${t('waitingForInput')}</span>`;
+                return;
+            }
+
+            skills.forEach(skill => {
+                const key = type + ':' + skill;
+                const isPending = skillsPendingRemoval.has(key);
+                const isRemoved = skillsRemoved.has(key);
+
+                if (isRemoved) return;
+
+                const span = document.createElement('span');
+                span.className = `px-3 py-1 rounded-full text-[10px] border cursor-pointer transition-all duration-200 ${
+                    isPending 
+                    ? 'bg-red-900/40 text-red-100 border-red-500/50' 
+                    : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
+                }`;
+                span.innerText = skill;
+                span.onclick = () => clickSkill(type, skill);
+                container.appendChild(span);
+            });
+        }
+
+        function renderCV(cv) {
+            if (!cv) return;
+            cvState = cv;
+            if (cvState.target_role_en) document.getElementById('cv-role').innerText = cvState.target_role_en;
+            renderExperiences();
+            renderSkills('hard');
+            renderSkills('soft');
+            document.getElementById('btn-match').classList.remove('hidden');
+        }
+
+        sendBtn.addEventListener('click', async () => {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            chatHistory.innerHTML += `<div class="message-row user"><div class="bubble">${text}</div></div>`;
+            userInput.value = '';
+            messages.push({ "role": "user", "content": text });
+
+            showLoader();
+            const response = await fetch('/api/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: messages })
+            });
+
+            const data = await response.json();
+            hideLoader();
+            let aiReply = data.reply;
+            messages.push({ "role": "assistant", "content": aiReply });
+
+            if (data.patch) {
+                data.patch.forEach(node => {
+                    const action = node.action || 'add';
+                    if (node.type === 'skill' || node.type === 'architecture') {
+                        if (action === 'remove') {
+                            cvState.hard_skills_en = cvState.hard_skills_en.filter(s => s !== node.value);
+                        } else {
+                            if (!cvState.hard_skills_en.includes(node.value)) cvState.hard_skills_en.push(node.value);
+                        }
+                    } else if (node.type === 'leadership') {
+                        if (action === 'remove') {
+                            cvState.soft_skills_en = cvState.soft_skills_en.filter(s => s !== node.value);
+                        } else {
+                            if (!cvState.soft_skills_en.includes(node.value)) cvState.soft_skills_en.push(node.value);
+                        }
+                    } else if (node.type === 'history') {
+                        const comps = node.values || (node.value ? [node.value] : []);
+                        comps.forEach(c => {
+                            if (action === 'remove') {
+                                cvState.experiences = cvState.experiences.filter(e => e.company_en !== c);
+                            } else if (!cvState.experiences.some(e => e.company_en === c)) {
+                                cvState.experiences.push({ company_en: c, position_en: 'Team Member', refined_description_en: '' });
+                            }
+                        });
+                    }
+                });
+                renderCV(cvState);
+                saveState();
+            }
+
+            if (aiReply.includes('---CV_UPDATE---')) {
+                const parts = aiReply.split('---CV_UPDATE---');
+                updateCV(JSON.parse(parts[1] || '{}'));
+                aiReply = parts[0].trim();
+            }
+
+            chatHistory.innerHTML += `<div class="message-row coach"><div class="bubble">${aiReply}</div></div>`;
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        });
+
+        // Enhanced Voice Input with Silence Detection
+        const micBtn = document.getElementById('mic-btn');
+        let mediaRecorder, chunks = [];
+        let audioContext, analyser, microphone, silenceTimer;
+        
+        async function startRecording() {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream);
+            chunks = [];
+
+            // Silence Detection Setup
+            audioContext = new AudioContext();
+            analyser = audioContext.createAnalyser();
+            microphone = audioContext.createMediaStreamSource(stream);
+            microphone.connect(analyser);
+            analyser.fftSize = 512;
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+
+            function checkSilence() {
+                if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+                analyser.getByteFrequencyData(dataArray);
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) sum += dataArray[i];
+                let average = sum / bufferLength;
+
+                if (average < 15) { // Threshold for silence
+                    if (!silenceTimer) {
+                        silenceTimer = setTimeout(() => {
+                            if (mediaRecorder.state === 'recording') mediaRecorder.stop();
+                        }, 1500); // 1.5 seconds of silence
+                    }
+                } else {
+                    if (silenceTimer) {
+                        clearTimeout(silenceTimer);
+                        silenceTimer = null;
+                    }
+                }
+                requestAnimationFrame(checkSilence);
+            }
+
+            mediaRecorder.ondataavailable = e => chunks.push(e.data);
+            mediaRecorder.onstop = async () => {
+                const blob = new Blob(chunks, { type: 'audio/webm' });
+                const fd = new FormData();
+                fd.append('audio', blob, 'record.webm');
+                userInput.placeholder = "Transcribing...";
+                const res = await fetch('/api/transcribe', { method: 'POST', body: fd });
+                const data = await res.json();
+                if (data.text) {
+                    userInput.value = data.text;
+                    userInput.placeholder = "Message miCoach...";
+                    autoResize();
+                }
+                // Cleanup
+                stream.getTracks().forEach(track => track.stop());
+                if (audioContext) audioContext.close();
+                micBtn.classList.remove('active-mic');
+                micBtn.querySelector('i').className = 'fas fa-microphone text-lg';
+            };
+
+            mediaRecorder.start();
+            micBtn.classList.add('active-mic');
+            micBtn.querySelector('i').className = 'fas fa-stop text-red-500 text-lg';
+            checkSilence();
+        }
+
+        micBtn.addEventListener('click', async () => {
+            if (mediaRecorder && mediaRecorder.state === 'recording') {
+                mediaRecorder.stop();
+            } else {
+                startRecording();
+            }
+        });
+
+        // Auto-resize Textarea
+        function autoResize() {
+            userInput.style.height = 'auto';
+            userInput.style.height = (userInput.scrollHeight) + 'px';
+        }
+        userInput.addEventListener('input', autoResize);
+
+        userInput.addEventListener('keypress', e => { 
+            if (e.key === 'Enter' && !e.shiftKey) { 
+                e.preventDefault();
+                sendBtn.click();
+                userInput.style.height = 'auto';
+            } 
+        });
+
+        window.onload = () => {
+            const saved = localStorage.getItem('miCoach_CV');
+            if (saved) renderCV(JSON.parse(saved));
+            hideLoader();
+        };
+    </script>
+
+    <!-- Liquid Gradient Logic -->
+    <script src="/animations/liquidgradient/script.js?v=1.3"></script>
+
+    <!-- Glassmorphism Sidebar Logic -->
+    <script src="/animations/glassmorphism/script.js?v=1.1"></script>
 
 </body>
+
 </html>

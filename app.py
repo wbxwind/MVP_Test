@@ -41,6 +41,11 @@ def get_system_prompt():
 def home():
     return render_template('index.html')
 
+@app.route('/animations/<path:filename>')
+def serve_animations(filename):
+    from flask import send_from_directory
+    return send_from_directory('animations', filename)
+
 @app.route('/api/get_profile', methods=['GET'])
 def get_profile():
     try:
