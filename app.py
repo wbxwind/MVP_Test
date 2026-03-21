@@ -39,6 +39,15 @@ def get_system_prompt():
         print(f"Error loading system_instruction.md: {e}")
         return "You are a helpful assistant."
 
+def get_inline_system_prompt():
+    """Load the system instruction from the markdown file for inline chat."""
+    try:
+        with open('system_instruction_inline_chat.md', 'r') as f:
+            return f.read()
+    except Exception as e:
+        print(f"Error loading system_instruction_inline_chat.md: {e}")
+        return "You are a helpful assistant. Return JSON: {'chat_response': '...'}"
+
 @app.route('/')
 def home():
     return render_template('index.html')
@@ -196,6 +205,95 @@ def transcribe():
         print("STT EXCEPTION:", e)
         return jsonify({"error": str(e)}), 500
 
+@app.route('/api/chat_inline', methods=['POST'])
+def chat_inline():
+    data = request.json
+    messages = data.get('messages', [])
+    job_context = data.get('job_context', {})
+
+    try:
+        # Fetch current profile
+        profile_resp = supabase.table('profiles').select("*").order('id', desc=True).limit(1).execute()
+        current_profile = profile_resp.data[0] if profile_resp.data else {}
+
+        profile_info = {
+            "synthesis": current_profile.get('synthesis', ''),
+            "nodes": current_profile.get('nodes', [])
+        }
+
+        system_prompt_md = get_inline_system_prompt()
+        full_system_content = f"{system_prompt_md}\n\n## CURRENT PROFILE STATE\n{json.dumps(profile_info, indent=2)}\n\n## TARGET JOB CONTEXT\n{json.dumps(job_context, indent=2)}"
+
+        system_message = {"role": "system", "content": full_system_content}
+        messages_for_ai = [system_message] + [m for m in messages if m['role'] != 'system']
+
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = {
+            "Authorization": f"Bearer {GROQ_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "model": "llama-3.1-8b-instant",
+            "messages": messages_for_ai,
+            "response_format": {"type": "json_object"}
+        }
+
+        response = requests.post(url, json=payload, headers=headers, verify=False)
+        result = response.json()
+
+        ai_raw_content = result['choices'][0]['message']['content']
+        llm_output = json.loads(ai_raw_content)
+
+        response_text = llm_output.get('chat_response', "I analyzed the match.")
+        
+        return jsonify({"reply": response_text})
+
+    except Exception as e:
+        print(f"INLINE CHAT ERROR: {e}")
+        return jsonify({"reply": "API Error calculating match insight."}), 500
+
+def merge_nodes(existing_nodes, incoming_nodes):
+    """
+    Merge incoming nodes into existing nodes using (type, value) as a composite key.
+    - If an incoming node matches an existing one, update the existing entry.
+    - If an incoming node has action='remove', delete the matching entry.
+    - Otherwise, append the new node.
+    """
+    if not existing_nodes:
+        existing_nodes = []
+    if not incoming_nodes:
+        return existing_nodes
+
+    # Build a lookup by (type, value) for existing nodes
+    node_map = {}
+    for node in existing_nodes:
+        key = (node.get('type', '').lower().strip(), node.get('value', '').lower().strip())
+        if key[0] and key[1]:
+            node_map[key] = node
+
+    for incoming in incoming_nodes:
+        action = incoming.get('action', 'add').lower()
+        n_type = incoming.get('type', '').lower().strip()
+        n_value = incoming.get('value', '').lower().strip()
+        key = (n_type, n_value)
+
+        if not n_type or not n_value:
+            continue
+
+        if action == 'remove':
+            node_map.pop(key, None)
+        else:
+            # Update or add — preserve incoming fields, merge with existing
+            if key in node_map:
+                existing = node_map[key]
+                existing.update({k: v for k, v in incoming.items() if v and k != 'action'})
+            else:
+                clean = {k: v for k, v in incoming.items() if k != 'action'}
+                node_map[key] = clean
+
+    return list(node_map.values())
+
+
 @app.route('/api/chat', methods=['POST'])
 def chat():
     data = request.json
@@ -211,20 +309,28 @@ def chat():
         current_profile = profile_resp.data[0]
         profile_id = current_profile['id']
         
+        # 2. Load prior chat history from DB for LLM context continuity
+        history_resp = supabase.table('chat_history').select("role, content").eq('profile_id', profile_id).order('created_at', desc=False).limit(20).execute()
+        prior_messages = [{"role": m['role'], "content": m['content']} for m in (history_resp.data or [])]
+
         # Prepare context for LLM
         current_profile_context = {
             "synthesis": current_profile.get('synthesis', ''),
             "nodes": current_profile.get('nodes', [])
         }
 
-        # 2. Call LLM with System Prompt + current_profile + user_input
+        # 3. Call LLM with System Prompt + current_profile + prior history + user_input
         system_prompt_md = get_system_prompt()
         
         # Add profile state to system prompt
         full_system_content = f"{system_prompt_md}\n\n## CURRENT PROFILE STATE\n{json.dumps(current_profile_context, indent=2)}"
         
         system_message = {"role": "system", "content": full_system_content}
-        messages_for_ai = [system_message] + [m for m in messages if m['role'] != 'system']
+        
+        # Build message chain: system -> prior DB history -> current session messages
+        # Filter out system messages from both sources
+        current_session_msgs = [m for m in messages if m['role'] != 'system']
+        messages_for_ai = [system_message] + prior_messages + current_session_msgs
 
         url = "https://api.groq.com/openai/v1/chat/completions"
         headers = {
@@ -234,7 +340,7 @@ def chat():
         payload = {
             "model": "llama-3.1-8b-instant",
             "messages": messages_for_ai,
-            "response_format": {"type": "json_object"} # Groq supports JSON mode
+            "response_format": {"type": "json_object"}
         }
 
         response = requests.post(url, json=payload, headers=headers, verify=False)
@@ -243,36 +349,36 @@ def chat():
         ai_raw_content = result['choices'][0]['message']['content']
         llm_output = json.loads(ai_raw_content)
         
-        # 3. Parse JSON
+        # 4. Parse JSON
         response_text = llm_output.get('chat_response', "I've updated your profile.")
         db_cmds = llm_output.get('database_commands', {})
         
-        # 4. Execute Backend Tasks
-        # A. Save Chat History
-        chat_cmd = db_cmds.get('chat_history_insert', {})
-        if chat_cmd:
-            # Save user message
-            supabase.table('chat_history').insert({
-                'profile_id': profile_id,
-                'role': 'user',
-                'content': user_input
-            }).execute()
-            # Save assistant message
-            supabase.table('chat_history').insert({
-                'profile_id': profile_id,
-                'role': 'assistant',
-                'content': response_text
-            }).execute()
+        # 5. ALWAYS save chat history (unconditionally)
+        supabase.table('chat_history').insert({
+            'profile_id': profile_id,
+            'role': 'user',
+            'content': user_input
+        }).execute()
+        supabase.table('chat_history').insert({
+            'profile_id': profile_id,
+            'role': 'assistant',
+            'content': response_text
+        }).execute()
 
-        # B & C. Update Profile (Synthesis + Nodes + Embedding)
+        # 6. Update Profile (Synthesis + Nodes + Embedding)
         profile_update = db_cmds.get('profile_update', {})
+        existing_nodes = current_profile.get('nodes', []) or []
+
         if profile_update:
             new_synthesis = profile_update.get('synthesis', current_profile.get('synthesis'))
-            new_nodes = profile_update.get('nodes_state', current_profile.get('nodes'))
+            incoming_nodes = profile_update.get('nodes_state', [])
+            
+            # Server-side merge: never blindly overwrite
+            merged_nodes = merge_nodes(existing_nodes, incoming_nodes)
             
             update_payload = {
                 'synthesis': new_synthesis,
-                'nodes': new_nodes
+                'nodes': merged_nodes
             }
             
             if profile_update.get('trigger_vectorization'):
@@ -282,11 +388,12 @@ def chat():
             supabase.table('profiles').update(update_payload).eq('id', profile_id).execute()
             
         # Prepare response for frontend
+        final_nodes = merge_nodes(existing_nodes, profile_update.get('nodes_state', [])) if profile_update else existing_nodes
         return jsonify({
             "reply": response_text,
-            "patch": profile_update.get('nodes_state', []),
-            "headline": current_profile.get('headline'), # LLM doesn't update headline in the new system prompt yet, but we'll keep it for frontend
-            "profile_complete_percent": llm_output.get("profile_complete_percent", 50) # Fallback if not provided
+            "patch": final_nodes,
+            "headline": current_profile.get('headline'),
+            "profile_complete_percent": llm_output.get("profile_complete_percent", 50)
         })
 
     except Exception as e:
