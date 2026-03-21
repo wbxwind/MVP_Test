@@ -100,7 +100,7 @@
         <!-- Left: Chat Section (60%) -->
         <div class="chat-section">
             <div class="logo-container">
-                <img src="/static/assets/logos/miCoach_logo.png" alt="miCoach" class="main-logo">
+                <img src="/static/assets/logos/micoachplus-logo.svg" alt="miCoach" class="main-logo">
             </div>
 
             <div id="chat-history" class="chat-scroll">
@@ -135,37 +135,37 @@
             <div class="profile-scroll">
                 <div class="grid grid-cols-2 gap-6 mb-8 px-6 pt-4">
                     <div>
-                        <p class="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1"
+                        <p class="text-[13px] text-gray-500 uppercase font-black tracking-widest mb-1"
                             data-en="Target Role" data-es="Rol Objetivo">Target Role</p>
-                        <p class="text-xs text-gray-200 font-semibold" id="cv-role">Listening...</p>
+                        <p class="text-base text-gray-200 font-semibold" id="cv-role">Listening...</p>
                     </div>
                     <div>
-                        <p class="text-[10px] text-gray-500 uppercase font-black tracking-widest mb-1"
+                        <p class="text-[13px] text-gray-500 uppercase font-black tracking-widest mb-1"
                             data-en="Experience" data-es="Experiencia">Experience</p>
-                        <p class="text-xs text-gray-200 font-semibold" id="cv-exp">Waiting...</p>
+                        <p class="text-base text-gray-200 font-semibold" id="cv-exp">Waiting...</p>
                     </div>
                 </div>
 
                 <div class="px-6 pb-20">
-                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
+                    <h4 class="text-[13px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
                         data-en="Work Experience" data-es="Experiencia Laboral">Work Experience</h4>
                     <div id="cv-experiences" class="mb-8 pl-1">
-                        <span class="text-gray-600 italic text-[11px]">Waiting for input...</span>
+                        <span class="text-gray-600 italic text-[13px]">Waiting for input...</span>
                     </div>
 
-                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
+                    <h4 class="text-[13px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
                         data-en="Hard Skills" data-es="Habilidades Técnicas">Hard Skills</h4>
                     <div class="flex flex-wrap gap-2 mb-8" id="cv-hard-skills">
                         <span
-                            class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">Waiting
+                            class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[13px] border border-white/5 italic">Waiting
                             for input...</span>
                     </div>
 
-                    <h4 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
+                    <h4 class="text-[13px] font-black text-gray-500 uppercase tracking-widest mb-4 border-b border-white/5 pb-2"
                         data-en="Soft Skills" data-es="Habilidades Blandas">Soft Skills</h4>
                     <div class="flex flex-wrap gap-2" id="cv-soft-skills">
                         <span
-                            class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">Waiting
+                            class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[13px] border border-white/5 italic">Waiting
                             for input...</span>
                     </div>
                 </div>
@@ -177,7 +177,7 @@
                     Download PDF
                 </div>
                 <button id="btn-match" class="btn-action btn-match hidden">
-                    Market Matches
+                    Find me a job
                 </button>
             </div>
         </div>
@@ -238,7 +238,7 @@
         function renderExperiences() {
             const container = document.getElementById('cv-experiences');
             if (!cvState.experiences || cvState.experiences.length === 0) {
-                container.innerHTML = `<span class="text-gray-600 italic text-[11px]">${t('waitingForInput')}</span>`;
+                container.innerHTML = `<span class="text-gray-600 italic text-[13px]">${t('waitingForInput')}</span>`;
                 document.getElementById('cv-exp').innerText = '...';
                 return;
             }
@@ -256,9 +256,9 @@
                     <button onclick="deleteExperience(${idx})" class="absolute top-0 right-0 text-[10px] text-red-400 opacity-0 group-hover:opacity-100 transition-opacity">
                         ✕
                     </button>
-                    <h5 class="text-sm font-bold text-gray-100">${position}</h5>
-                    <p class="text-[11px] text-blue-400 font-medium mb-1">${company}</p>
-                    <p class="text-[11px] text-gray-400 leading-snug">${description}</p>
+                    <h5 class="text-base font-bold text-gray-100">${position}</h5>
+                    <p class="text-[13px] text-blue-400 font-medium mb-1">${company}</p>
+                    <p class="text-[13px] text-gray-400 leading-snug">${description}</p>
                 </div>`;
             });
             container.innerHTML = html;
@@ -323,7 +323,7 @@
             container.innerHTML = '';
 
             if (!skills || skills.length === 0) {
-                container.innerHTML = `<span class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[10px] border border-white/5 italic">${t('waitingForInput')}</span>`;
+                container.innerHTML = `<span class="bg-white/5 text-gray-600 px-3 py-1 rounded-full text-[13px] border border-white/5 italic">${t('waitingForInput')}</span>`;
                 return;
             }
 
@@ -335,7 +335,7 @@
                 if (isRemoved) return;
 
                 const span = document.createElement('span');
-                span.className = `px-3 py-1 rounded-full text-[10px] border cursor-pointer transition-all duration-200 ${isPending
+                span.className = `px-3 py-1 rounded-full text-[13px] border cursor-pointer transition-all duration-200 ${isPending
                     ? 'bg-red-900/40 text-red-100 border-red-500/50'
                     : 'bg-white/5 text-gray-300 border-white/10 hover:bg-white/10'
                     }`;
@@ -564,7 +564,276 @@
         window.onload = () => {
             syncProfileWithDB();
         };
+
+        // --- Job Matches Modal Logic ---
+        let mockJobs = [];
+
+        let currentJobState = 'grid'; // grid, detail, chat
+        let activeJobId = null;
+
+        function setModalState(state) {
+            currentJobState = state;
+            const body = document.getElementById('matches-modal-body');
+            body.className = 'matches-modal-body state-' + state;
+        }
+
+        function renderJobs(container) {
+            container.innerHTML = '';
+            mockJobs.forEach(job => {
+                const card = document.createElement('div');
+                card.className = `job-card ${activeJobId == job.id ? 'active-card' : ''}`;
+                card.onclick = () => selectJob(job.id);
+                
+                let matchColor = 'text-emerald-400 border-emerald-400/30 bg-emerald-400/10';
+                if(job.match < 80) matchColor = 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10';
+                if(job.match < 70) matchColor = 'text-orange-400 border-orange-400/30 bg-orange-400/10';
+
+                card.innerHTML = `
+                    <div class="job-card-header">
+                        <div>
+                            <h3 class="job-title">${job.title}</h3>
+                            <p class="job-company"><i class="far fa-building mr-1"></i>${job.company}</p>
+                        </div>
+                        <div class="match-badge ${matchColor}">
+                            ${job.match}% Match
+                        </div>
+                    </div>
+                    <p class="job-desc">${job.desc}</p>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function selectJob(id) {
+            activeJobId = id;
+            if (currentJobState === 'grid') setModalState('detail');
+            
+            const sidebar = document.getElementById('matches-sidebar-col');
+            renderJobs(sidebar);
+            renderJobDetail(id);
+        }
+
+        function renderJobDetail(id) {
+            const pane = document.getElementById('job-detail-pane');
+            const job = mockJobs.find(j => j.id === id);
+            
+            let matchColor = 'text-emerald-400 border-emerald-400/30 bg-emerald-400/10';
+            if(job.match < 80) matchColor = 'text-yellow-400 border-yellow-400/30 bg-yellow-400/10';
+            if(job.match < 70) matchColor = 'text-orange-400 border-orange-400/30 bg-orange-400/10';
+
+            const reqsHtml = job.reqs.map(r => `<span class="bg-white/5 border border-white/10 px-3 py-1 rounded-full text-[12px] text-gray-300 m-1 inline-block">${r}</span>`).join('');
+
+            pane.innerHTML = `
+                <div class="flex flex-col h-full">    
+                    <div class="flex justify-between items-start border-b border-white/10 pb-6 mb-6">
+                        <div>
+                            <h2 class="text-3xl font-bold text-white mb-2">${job.title}</h2>
+                            <h3 class="text-lg text-blue-400 font-medium"><i class="far fa-building mr-2"></i>${job.company}</h3>
+                        </div>
+                        <div class="match-badge ${matchColor} text-lg px-4 py-2">
+                            ${job.match}% Compatibility
+                        </div>
+                    </div>
+                    
+                    <div class="mb-8 flex-shrink-0">
+                        <h4 class="text-sm font-black text-gray-500 uppercase tracking-widest mb-3">Job Description</h4>
+                        <p class="text-gray-300 whitespace-pre-line leading-relaxed text-sm">${job.fullDesc}</p>
+                    </div>
+                    
+                    <div class="mb-10 flex-shrink-0">
+                        <h4 class="text-sm font-black text-gray-500 uppercase tracking-widest mb-3">Key Requirements</h4>
+                        <div class="flex flex-wrap">${reqsHtml}</div>
+                    </div>
+                    
+                    <div id="inline-chat-container" class="hidden flex-shrink-0 mb-6 border border-white/10 rounded-xl bg-black/20 overflow-hidden flex flex-col" style="height: 350px;">
+                        <!-- Inline chat injected here -->
+                    </div>
+                    
+                    <div class="flex gap-4 border-t border-white/10 pt-6 mt-auto pb-4">
+                        <button class="flex-1 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white font-bold py-3 px-4 rounded-xl transition shadow-[0_0_15px_rgba(59,130,246,0.5)]">
+                            Apply
+                        </button>
+                        <button id="coach-insight-btn" onclick="openInlineChat('${job.id}')" class="flex-1 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold py-3 px-4 rounded-xl transition">
+                            Coach's Insight
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        window.openInlineChat = function(id) {
+            const container = document.getElementById('inline-chat-container');
+            const btn = document.getElementById('coach-insight-btn');
+            if (!container.classList.contains('hidden')) return;
+            
+            container.classList.remove('hidden');
+            btn.classList.add('opacity-50', 'pointer-events-none');
+            initChat(id, container);
+        }
+
+        window.closeInlineChat = function() {
+            const container = document.getElementById('inline-chat-container');
+            const btn = document.getElementById('coach-insight-btn');
+            container.classList.add('hidden');
+            container.innerHTML = '';
+            btn.classList.remove('opacity-50', 'pointer-events-none');
+        }
+
+        window.sendJobChat = function() {
+            const input = document.getElementById('job-chat-input');
+            if(!input) return;
+            const text = input.value.trim();
+            if(!text) return;
+            
+            const msgs = document.getElementById('job-chat-messages');
+            msgs.innerHTML += `
+                <div class="mb-4 flex justify-end">
+                    <div class="bg-white/10 border border-white/10 text-white text-sm p-3 rounded-2xl rounded-tr-sm inline-block max-w-[90%] text-left">
+                        ${text}
+                    </div>
+                </div>
+            `;
+            input.value = '';
+            msgs.scrollTop = msgs.scrollHeight;
+            
+            setTimeout(() => {
+                msgs.innerHTML += `
+                    <div class="mb-4 flex">
+                        <div class="bg-gradient-to-r from-blue-900/60 to-blue-800/40 border border-blue-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(59,130,246,0.15)] leading-relaxed">
+                            I'm currently a prototype inline-chat! In the fully integrated version, I will read the job description and answer your specific questions.
+                        </div>
+                    </div>
+                `;
+                msgs.scrollTop = msgs.scrollHeight;
+            }, 1000);
+        }
+
+        function initChat(id, pane) {
+            const job = mockJobs.find(j => j.id == id);
+            pane.innerHTML = `
+                <div class="px-5 py-3 border-b border-white/10 bg-black/40 flex items-center justify-between">
+                    <h3 class="text-sm font-black text-blue-400 uppercase tracking-widest">Coach's Insight</h3>
+                    <button onclick="closeInlineChat()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="flex-1 p-5 overflow-y-auto flex flex-col" id="job-chat-messages">
+                    <div class="flex items-center gap-2 text-gray-500 text-sm mb-4" id="typing-indicator">
+                        <i class="fas fa-circle-notch fa-spin text-blue-400"></i> Coach is analyzing fit...
+                    </div>
+                </div>
+                <div class="p-3 border-t border-white/10 bg-black/20">
+                    <div class="input-wrapper !bg-black/30" style="align-items: center; border-radius: 20px; padding: 5px 10px;">
+                        <textarea id="job-chat-input" class="w-full bg-transparent text-white text-sm outline-none resize-none px-2" rows="1" placeholder="Ask the Coach..."></textarea>
+                        <button class="send-icon-btn" style="width: 32px; height: 32px; flex-shrink: 0;" onclick="sendJobChat()"><i class="fas fa-arrow-up text-xs"></i></button>
+                    </div>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                const detailPane = document.getElementById('job-detail-pane');
+                detailPane.scrollTo({ top: detailPane.scrollHeight, behavior: 'smooth' });
+            }, 50);
+
+            setTimeout(() => {
+                const input = document.getElementById('job-chat-input');
+                if(input) {
+                    input.addEventListener('keypress', e => {
+                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); window.sendJobChat(); }
+                    });
+                }
+            }, 100);
+
+            setTimeout(() => {
+                const typing = document.getElementById('typing-indicator');
+                if(typing) typing.remove();
+                
+                const msgs = document.getElementById('job-chat-messages');
+                if(msgs) {
+                    msgs.innerHTML += `
+                        <div class="mb-4 flex">
+                            <div class="bg-gradient-to-r from-blue-900/60 to-blue-800/40 border border-blue-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(59,130,246,0.15)] leading-relaxed">
+                                <i class="fas fa-magic text-emerald-400 mr-1"></i> Based on your profile and this job's requirements: <br><br>
+                                ${job.insight}
+                            </div>
+                        </div>
+                    `;
+                    msgs.scrollTop = msgs.scrollHeight;
+                }
+            }, 1500);
+        }
+
+        // Delay attaching listeners until DOM is fully parsed
+        window.addEventListener('DOMContentLoaded', () => {
+            const btnMatch = document.getElementById('btn-match');
+            const matchModal = document.getElementById('match-modal');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const sidebarBtn = document.getElementById('matches-sidebar-col');
+
+            btnMatch.addEventListener('click', async () => {
+                activeJobId = null;
+                setModalState('grid');
+                
+                const sidebar = document.getElementById('matches-sidebar-col');
+                sidebar.innerHTML = '<div class="p-10 flex flex-col items-center justify-center w-full h-[60vh] text-center text-white"><i class="fas fa-magic fa-spin text-4xl text-emerald-400 mb-6 drop-shadow-[0_0_15px_rgba(52,211,153,0.5)]"></i><p class="text-xl font-medium tracking-wide">Coach is analyzing your profile...</p><p class="text-gray-400 text-sm mt-3">Scoring hundreds of active roles to find your perfect match.</p></div>';
+                
+                matchModal.classList.add('visible');
+                setTimeout(() => {
+                    matchModal.querySelector('.matches-modal-content').classList.add('visible');
+                }, 50);
+
+                try {
+                    const res = await fetch('/api/jobs/match');
+                    if (res.ok) {
+                        const data = await res.json();
+                        mockJobs = data.jobs || [];
+                        renderJobs(sidebar);
+                    } else {
+                        sidebar.innerHTML = '<div class="p-8 text-center text-white w-full h-[50vh] flex flex-col items-center justify-center"><i class="fas fa-exclamation-triangle text-red-500 text-3xl mb-4"></i><p class="text-red-400">Failed to score jobs.</p></div>';
+                    }
+                } catch (e) {
+                    sidebar.innerHTML = '<div class="p-8 text-center text-white w-full h-[50vh] flex flex-col items-center justify-center"><i class="fas fa-wifi text-red-500 text-3xl mb-4"></i><p class="text-red-400">Network error computing matches.</p></div>';
+                }
+            });
+
+            function closeModal() {
+                const content = matchModal.querySelector('.matches-modal-content');
+                if(content) content.classList.remove('visible');
+                setTimeout(() => {
+                    matchModal.classList.remove('visible');
+                }, 300);
+            }
+
+            closeModalBtn.addEventListener('click', closeModal);
+
+            matchModal.addEventListener('click', (e) => {
+                if(e.target === matchModal) {
+                    closeModal();
+                }
+            });
+        });
+
     </script>
+
+    <!-- Job Matches Modal Overlay -->
+    <div id="match-modal" class="matches-modal">
+        <div class="matches-modal-content glass-panel-modal">
+            <div class="matches-modal-header border-b border-white/10 pb-4">
+                <h2 class="text-2xl font-black uppercase tracking-widest bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400 flex items-center">
+                    <i class="fas fa-briefcase mr-3 text-blue-400"></i>Top Recommended Jobs
+                </h2>
+                <button id="close-modal-btn" class="close-modal-btn"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="matches-modal-body state-grid" id="matches-modal-body">
+                <!-- Left: Sidebar (List of Jobs) -->
+                <div class="matches-sidebar-col" id="matches-sidebar-col">
+                    <!-- Job cards injected here -->
+                </div>
+                <!-- Middle: Detail View -->
+                <div class="matches-detail-col" id="job-detail-pane">
+                    <!-- Details injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Liquid Gradient Logic -->
     <script src="/animations/liquidgradient/script.js?v=1.3"></script>
