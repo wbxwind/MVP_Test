@@ -1,6 +1,7 @@
 import os
 import random
 import json
+import httpx
 import asyncio
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,11 +30,37 @@ supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY) if SUPABASE_URL and
 groq_api_key = os.getenv("GROQ_API_KEY")
 groq_client = None
 if groq_api_key and groq_api_key != "your_groq_key_here":
-    groq_client = Groq(api_key=groq_api_key)
+    http_client = httpx.Client(verify=False)
+    groq_client = Groq(api_key=groq_api_key, http_client=http_client)
 
 @app.get("/api/health")
 def health_check():
     return {"status": "ok", "module": "M3 - Status Review"}
+
+@app.get("/api/applications")
+def get_applications():
+    """Return all job applications with their current status and job details for the dashboard."""
+    if not supabase:
+        return {"error": "Supabase not configured"}
+    try:
+        response = supabase.table("job_applications").select("id, status, mock_feedback, is_notified, updated_at, jobs(title, company)").execute()
+        apps = response.data or []
+        result = []
+        for app_data in apps:
+            job = app_data.get("jobs") or {}
+            result.append({
+                "id": app_data["id"],
+                "company": job.get("company", "Unknown Company"),
+                "title": job.get("title", "Unknown Role"),
+                "status": app_data.get("status", "postulated"),
+                "mock_feedback": app_data.get("mock_feedback", ""),
+                "is_notified": app_data.get("is_notified", True),
+                "updated_at": app_data.get("updated_at", ""),
+            })
+        return {"applications": result}
+    except Exception as e:
+        print(f"Error fetching applications: {e}")
+        return {"error": str(e)}
 
 # BACKGROUND AUTOMATION TASK FOR HACKATHON
 async def mock_update_loop():
