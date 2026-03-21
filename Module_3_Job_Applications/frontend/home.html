@@ -3,46 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MiCoach - Dashboard Navigation</title>
+    <title>MiCoach - My Applications</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
     <style>
-        .home-container {
-            width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        }
-        .toast {
-            position: fixed; top: 20px; right: -450px;
-            background: linear-gradient(135deg, #4f46e5, #8b5cf6);
-            color: white; padding: 16px 24px; border-radius: 12px;
-            box-shadow: 0 10px 25px rgba(99, 102, 241, 0.4);
-            cursor: pointer; transition: right 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
-            font-weight: 500; z-index: 1000; display: flex; align-items: center; gap: 12px;
-        }
-        .toast.show { right: 20px; }
-        .toast:hover { transform: scale(1.02); }
-        .toast-icon { font-size: 1.5rem; }
-        .dashboard-content { text-align: center; color: var(--text-muted); max-width: 400px; margin-top: 10px; }
+        body { overflow-y: auto; align-items: flex-start; padding: 20px 0; }
+
+        /* ── Navbar ───────────────────────────────── */
         .mock-navbar {
-            position: absolute; top: 0; width: 100%; padding: 20px;
-            display: flex; justify-content: center; gap: 40px; border-bottom: 1px solid var(--glass-border);
-            background: rgba(0,0,0,0.2); align-items: center;
+            position: fixed; top: 0; width: 100%; padding: 14px 24px;
+            display: flex; justify-content: center; gap: 40px;
+            border-bottom: 1px solid var(--glass-border);
+            background: rgba(13, 17, 23, 0.85);
+            backdrop-filter: blur(12px);
+            align-items: center; z-index: 100;
         }
-        .nav-item { color: var(--text-muted); font-weight: 500; cursor: pointer; position: relative; }
-        .nav-item.active { color: white; border-bottom: 2px solid #6366f1; padding-bottom: 4px;}
-        
-        /* New Badge Styles */
-        .bell-container {
-            position: absolute; right: 40px; top: 20px;
-            font-size: 1.5rem; cursor: pointer;
+        .nav-item { color: var(--text-muted); font-weight: 500; cursor: pointer; }
+        .nav-item.active { color: white; border-bottom: 2px solid #6366f1; padding-bottom: 4px; }
+
+        /* Bell badge */
+        .bell-wrapper {
+            position: absolute; right: 32px;
+            font-size: 1.4rem; cursor: pointer;
             transition: transform 0.2s;
         }
-        .bell-container:hover { transform: scale(1.1); }
+        .bell-wrapper:hover { transform: scale(1.1); }
         .badge {
             position: absolute; top: -5px; right: -8px;
             background: #ef4444; color: white;
-            font-size: 0.7rem; font-weight: 700;
+            font-size: 0.65rem; font-weight: 700;
             padding: 2px 6px; border-radius: 10px;
-            display: none; /* hidden by default */
+            display: none;
         }
         .badge.show { display: block; animation: pop 0.3s ease-out; }
         @keyframes pop {
@@ -50,97 +41,345 @@
             80% { transform: scale(1.2); }
             100% { transform: scale(1); }
         }
+
+        /* ── Toast ────────────────────────────────── */
+        .toast {
+            position: fixed; top: 72px; right: -450px;
+            background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+            color: white; padding: 14px 20px; border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(99, 102, 241, 0.4);
+            cursor: pointer; transition: right 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            font-weight: 500; z-index: 200; display: flex; align-items: center; gap: 12px;
+        }
+        .toast.show { right: 20px; }
+        .toast:hover { transform: scale(1.02); }
+        .toast-icon { font-size: 1.4rem; }
+
+        /* ── Page content ─────────────────────────── */
+        .page-content {
+            margin-top: 70px;
+            width: 100%; max-width: 820px;
+            margin-left: auto; margin-right: auto;
+            padding: 24px 20px 40px;
+        }
+
+        .page-title {
+            font-size: 1.4rem; font-weight: 700; margin-bottom: 4px;
+        }
+        .page-subtitle {
+            font-size: 0.85rem; color: var(--text-muted); margin-bottom: 24px;
+        }
+
+        /* ── Job cards grid ───────────────────────── */
+        .jobs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+            gap: 16px;
+        }
+
+        .job-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 14px;
+            padding: 20px;
+            display: flex; flex-direction: column; gap: 12px;
+            transition: box-shadow 0.3s, border-color 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        .job-card:hover {
+            border-color: rgba(99,102,241,0.35);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+        }
+        /* New-update highlight */
+        .job-card.has-update {
+            border-color: rgba(99,102,241,0.6);
+            box-shadow: 0 0 0 1px rgba(99,102,241,0.3), 0 8px 24px rgba(0,0,0,0.3);
+        }
+        .job-card.has-update::before {
+            content: '';
+            position: absolute; top: 0; left: 0;
+            width: 3px; height: 100%;
+            background: linear-gradient(180deg, #6366f1, #8b5cf6);
+            border-radius: 14px 0 0 14px;
+        }
+        .pulse-dot {
+            position: absolute; top: 14px; right: 14px;
+            width: 8px; height: 8px; border-radius: 50%;
+            background: #6366f1;
+            box-shadow: 0 0 0 0 rgba(99,102,241,0.6);
+            animation: pulseDot 1.8s infinite;
+        }
+        @keyframes pulseDot {
+            0%   { box-shadow: 0 0 0 0 rgba(99,102,241,0.6); }
+            70%  { box-shadow: 0 0 0 8px rgba(99,102,241,0); }
+            100% { box-shadow: 0 0 0 0 rgba(99,102,241,0); }
+        }
+
+        .card-header { display: flex; flex-direction: column; gap: 2px; }
+        .card-company { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+        .card-title { font-size: 1rem; font-weight: 700; color: var(--text-primary); }
+
+        /* Status badge */
+        .status-badge {
+            display: inline-flex; align-items: center; gap: 6px;
+            padding: 4px 10px; border-radius: 20px;
+            font-size: 0.72rem; font-weight: 600;
+            width: fit-content;
+        }
+        .status-dot-sm {
+            width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+        }
+
+        /* Status color map */
+        .status-postulated    { background: rgba(100,116,139,0.2); color: #94a3b8; border: 1px solid rgba(100,116,139,0.3); }
+        .status-postulated .status-dot-sm { background: #94a3b8; }
+
+        .status-cv_review     { background: rgba(234,179,8,0.15);  color: #fde047; border: 1px solid rgba(234,179,8,0.3); }
+        .status-cv_review .status-dot-sm { background: #fde047; }
+
+        .status-technical_interview { background: rgba(99,102,241,0.15); color: #a5b4fc; border: 1px solid rgba(99,102,241,0.3); }
+        .status-technical_interview .status-dot-sm { background: #a5b4fc; }
+
+        .status-offer         { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.3); }
+        .status-offer .status-dot-sm { background: #6ee7b7; }
+
+        .status-rejected      { background: rgba(239,68,68,0.15);  color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+        .status-rejected .status-dot-sm { background: #fca5a5; }
+
+        .card-feedback {
+            font-size: 0.78rem; color: var(--text-muted);
+            line-height: 1.5;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px; padding: 8px 10px;
+            border: 1px solid var(--glass-border);
+        }
+        .card-feedback-label {
+            font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.06em;
+            color: rgba(148,163,184,0.5); font-weight: 600; margin-bottom: 3px;
+        }
+
+        .card-footer {
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .card-updated {
+            font-size: 0.7rem; color: rgba(148,163,184,0.5);
+        }
+
+        /* Coach CTA */
+        .coach-btn {
+            font-size: 0.75rem; font-weight: 600;
+            padding: 6px 12px; border-radius: 8px;
+            border: 1px solid rgba(99,102,241,0.4);
+            background: rgba(99,102,241,0.1);
+            color: #a5b4fc; cursor: pointer;
+            transition: all 0.2s;
+            text-decoration: none; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .coach-btn:hover {
+            background: rgba(99,102,241,0.25);
+            border-color: rgba(99,102,241,0.7);
+            color: white;
+        }
+
+        /* Loading skeleton */
+        .skeleton {
+            background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.04) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 8px; height: 14px;
+        }
+        @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+        .empty-state {
+            text-align: center; color: var(--text-muted); padding: 60px 20px;
+            grid-column: 1/-1;
+        }
+        .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
     </style>
 </head>
 <body>
+    <!-- Navbar -->
     <div class="mock-navbar">
-        <span class="nav-item active">🏠 Dashboard</span>
+        <span class="nav-item active">💼 My Applications</span>
         <span class="nav-item">🎙️ Voice Coach (M1)</span>
-        <span class="nav-item">💼 My Jobs (M2)</span>
+        <span class="nav-item">🤖 AI Coach (M3)</span>
 
-        <!-- Permanent Notification Bell -->
-        <div class="bell-container" onclick="window.location.href='index.html?auto=true'" title="Go to Coach">
+        <!-- Bell → redirects back to this same dashboard page -->
+        <div class="bell-wrapper" id="bell-btn" title="Notification center">
             🔔<span id="nav-badge" class="badge">0</span>
         </div>
     </div>
 
-    <!-- The Auto-Hiding Toast Notification -->
-    <div id="notification-toast" class="toast" onclick="window.location.href='index.html?auto=true'">
+    <!-- Toast notification (click → AI Coach for insights) -->
+    <div id="notification-toast" class="toast">
         <span class="toast-icon">🔔</span>
         <div>
-            <div style="font-size:0.8rem; opacity:0.8; margin-bottom:2px;">MiCoach Assistant</div>
-            <div id="toast-text" style="font-size:0.95rem;">You have new job notifications!</div>
+            <div style="font-size:0.78rem; opacity:0.8; margin-bottom:2px;">MiCoach Assistant</div>
+            <div id="toast-text" style="font-size:0.9rem;">A job status just changed!</div>
         </div>
     </div>
 
-    <div class="home-container">
-        <h1>Overview</h1>
-        <p class="dashboard-content">This page simulates the global view of the app (General Navigation). Module 3 is connected to the brain in the background.</p>
-        
-        <div style="margin-top: 40px; padding: 20px; background: rgba(255,255,255,0.05); border-radius: 12px; text-align: center; border: 1px dashed rgba(255,255,255,0.1);">
-            <p style="font-size: 0.85rem; color: #10b981; font-weight:bold; margin-bottom: 10px;">🟢 Auto-Tracker HR Enabled</p>
-            <p style="font-size: 0.85rem; color: var(--text-muted);">The status of your jobs in Supabase will mutate randomly every <b>60 seconds</b>.<br>Stay on this screen and watch the alert arrive.</p>
-        </div>
+    <!-- Main content -->
+    <div class="page-content">
+        <div class="page-title">My Job Applications</div>
+        <p class="page-subtitle" id="subtitle">Loading your applications...</p>
 
-        <button onclick="window.location.href='index.html?auto=true'" class="primary-btn" style="margin-top: 30px; width: auto; padding: 12px 24px;">Force visit to Module 3 (Coach)</button>
+        <div class="jobs-grid" id="jobs-grid">
+            <!-- Skeleton placeholders -->
+            <div class="job-card"><div class="skeleton" style="width:40%;height:11px;margin-bottom:8px"></div><div class="skeleton" style="width:70%;height:16px;margin-bottom:12px"></div><div class="skeleton" style="width:30%;height:24px;border-radius:20px;"></div></div>
+            <div class="job-card"><div class="skeleton" style="width:40%;height:11px;margin-bottom:8px"></div><div class="skeleton" style="width:70%;height:16px;margin-bottom:12px"></div><div class="skeleton" style="width:30%;height:24px;border-radius:20px;"></div></div>
+            <div class="job-card"><div class="skeleton" style="width:40%;height:11px;margin-bottom:8px"></div><div class="skeleton" style="width:70%;height:16px;margin-bottom:12px"></div><div class="skeleton" style="width:30%;height:24px;border-radius:20px;"></div></div>
+        </div>
     </div>
 
     <script>
         const API_URL = 'http://127.0.0.1:8000/api';
-        const toast = document.getElementById('notification-toast');
-        const toastText = document.getElementById('toast-text');
-        const badge = document.getElementById('nav-badge');
-        
-        let previousCount = 0;
-        let toastTimeout;
 
-        async function checkNotifications() {
+        const grid        = document.getElementById('jobs-grid');
+        const subtitle    = document.getElementById('subtitle');
+        const toast       = document.getElementById('notification-toast');
+        const toastText   = document.getElementById('toast-text');
+        const badge       = document.getElementById('nav-badge');
+        const bellBtn     = document.getElementById('bell-btn');
+
+        // Bell scrolls to top of this page (stays on dashboard)
+        bellBtn.addEventListener('click', () => {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // Toast click → go to AI Coach with auto-trigger
+        toast.addEventListener('click', () => {
+            window.location.href = 'index.html?auto=true';
+        });
+
+        // ── Status helpers ────────────────────────────────
+        const STATUS_LABELS = {
+            postulated:           '📩 Applied',
+            cv_review:            '📋 CV Review',
+            technical_interview:  '💻 Tech Interview',
+            offer:                '🎉 Offer Received',
+            rejected:             '❌ Not Selected',
+        };
+
+        function statusClass(status) {
+            return `status-${status}` in document.styleSheets ? `status-${status}` : 'status-postulated';
+        }
+
+        function formatDate(iso) {
+            if (!iso) return '';
+            const d = new Date(iso);
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        }
+
+        // ── Render cards ──────────────────────────────────
+        let previousApps = {};   // id → status, for change detection
+
+        function buildCard(app) {
+            const label   = STATUS_LABELS[app.status] || app.status;
+            const clsStr  = `status-${app.status}`;
+            const hasNew  = !app.is_notified;   // server marks is_notified=false when status changes & not yet read
+
+            const card = document.createElement('div');
+            card.className = `job-card animate-entry${hasNew ? ' has-update' : ''}`;
+            card.dataset.id = app.id;
+
+            card.innerHTML = `
+                ${hasNew ? '<div class="pulse-dot"></div>' : ''}
+                <div class="card-header">
+                    <span class="card-company">${app.company}</span>
+                    <span class="card-title">${app.title}</span>
+                </div>
+                <div>
+                    <span class="status-badge ${clsStr}">
+                        <span class="status-dot-sm"></span>
+                        ${label}
+                    </span>
+                </div>
+                ${app.mock_feedback ? `
+                <div class="card-feedback">
+                    <div class="card-feedback-label">HR Note</div>
+                    ${app.mock_feedback}
+                </div>` : ''}
+                <div class="card-footer">
+                    <span class="card-updated">${formatDate(app.updated_at)}</span>
+                    <a href="index.html?auto=true" class="coach-btn">🤖 Get insights</a>
+                </div>
+            `;
+            return card;
+        }
+
+        function renderCards(apps) {
+            grid.innerHTML = '';
+            if (!apps || apps.length === 0) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">📭</div>
+                        <p>No active applications yet.<br>Go back and apply through Module 2!</p>
+                    </div>`;
+                subtitle.textContent = '0 applications tracked.';
+                return;
+            }
+            const total  = apps.length;
+            const active = apps.filter(a => a.status !== 'rejected').length;
+            subtitle.textContent = `${total} application${total !== 1 ? 's' : ''} tracked • ${active} active`;
+
+            apps.forEach(app => {
+                grid.appendChild(buildCard(app));
+            });
+        }
+
+        // ── Fetch applications ────────────────────────────
+        async function fetchApplications() {
             try {
-                const res = await fetch(`${API_URL}/has-updates`);
+                const res  = await fetch(`${API_URL}/applications`);
                 const data = await res.json();
-                
-                const currentCount = data.count || 0;
+                const apps = data.applications || [];
 
-                // Update the permanent bell badge
-                if (currentCount > 0) {
-                    badge.textContent = currentCount;
+                // Detect any card whose status changed since last fetch
+                let changed = false;
+                apps.forEach(app => {
+                    if (previousApps[app.id] && previousApps[app.id] !== app.status) {
+                        changed = true;
+                    }
+                    previousApps[app.id] = app.status;
+                });
+
+                renderCards(apps);
+
+                // If a status flipped, update the badge and show toast
+                if (changed) {
+                    showToast('A job status was just updated! 🔔');
+                }
+
+                // Sync badge with unread count
+                const unreadCount = apps.filter(a => !a.is_notified).length;
+                if (unreadCount > 0) {
+                    badge.textContent = unreadCount;
                     badge.classList.add('show');
                 } else {
                     badge.classList.remove('show');
                 }
 
-                // ONLY show the popup Toast if the count INCREASED (a new status change happened!)
-                if (currentCount > previousCount) {
-                    const diff = currentCount - previousCount;
-                    
-                    if (currentCount === 1) {
-                        toastText.textContent = "You have 1 new job notification!";
-                    } else if (diff > 1) {
-                        toastText.textContent = `You have ${diff} new job notifications! (${currentCount} total pending)`;
-                    } else {
-                        toastText.textContent = `You have a new update! (${currentCount} total pending)`;
-                    }
-
-                    // Show toast
-                    toast.classList.add('show');
-
-                    // Auto-hide toast after 5 seconds
-                    clearTimeout(toastTimeout);
-                    toastTimeout = setTimeout(() => {
-                        toast.classList.remove('show');
-                    }, 5000);
-                }
-
-                // Update state
-                previousCount = currentCount;
-
-            } catch(e) {
-                console.error("Error checking notifications:", e);
+            } catch (e) {
+                console.error('Error fetching applications:', e);
+                grid.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><p>Could not reach the backend.<br>Make sure the server is running.</p></div>`;
+                subtitle.textContent = 'Connection error.';
             }
         }
 
-        setInterval(checkNotifications, 10000); // Polling every 10s is perfect for dynamic UI
-        checkNotifications(); // Check immediately on load
+        // ── Toast helpers ─────────────────────────────────
+        let toastTimeout;
+        function showToast(message) {
+            toastText.textContent = message;
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.remove('show'), 6000);
+        }
+
+        // ── Init & polling ────────────────────────────────
+        fetchApplications();                        // immediate load
+        setInterval(fetchApplications, 12000);      // refresh every 12s
     </script>
 </body>
 </html>
