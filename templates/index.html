@@ -964,52 +964,109 @@
             container.innerHTML = '';
             btn.classList.remove('opacity-50', 'pointer-events-none');
         }
+        let activeInlineChatMessages = [];
+        let activeInlineJob = null;
 
-        window.sendJobChat = function() {
+        window.sendJobChat = async function(isInitial = false) {
             const input = document.getElementById('job-chat-input');
-            if(!input) return;
-            const text = input.value.trim();
-            if(!text) return;
-            
             const msgs = document.getElementById('job-chat-messages');
+            if(!input || !msgs) return;
+            
+            let text = "";
+            if (!isInitial) {
+                text = input.value.trim();
+                if(!text) return;
+                
+                msgs.innerHTML += `
+                    <div class="mb-4 flex justify-end">
+                        <div class="bg-white/10 border border-white/10 text-white text-sm p-3 rounded-2xl rounded-tr-sm inline-block max-w-[90%] text-left">
+                            ${text.replace(/\n/g, '<br>')}
+                        </div>
+                    </div>
+                `;
+                input.value = '';
+                msgs.scrollTop = msgs.scrollHeight;
+                activeInlineChatMessages.push({ role: 'user', content: text });
+            } else {
+                activeInlineChatMessages.push({ role: 'user', content: 'Please analyze my profile against this job.' });
+            }
+            
+            const typingId = 'typing-' + Date.now();
             msgs.innerHTML += `
-                <div class="mb-4 flex justify-end">
-                    <div class="bg-white/10 border border-white/10 text-white text-sm p-3 rounded-2xl rounded-tr-sm inline-block max-w-[90%] text-left">
-                        ${text}
+                <div id="${typingId}" class="mb-4 flex">
+                    <div class="bg-gradient-to-r from-blue-900/60 to-blue-800/40 border border-blue-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(59,130,246,0.15)] leading-relaxed">
+                        <i class="fas fa-circle-notch fa-spin text-emerald-400 mr-2"></i> Coach is thinking...
                     </div>
                 </div>
             `;
-            input.value = '';
             msgs.scrollTop = msgs.scrollHeight;
             
-            setTimeout(() => {
+            try {
+                const res = await fetch('/api/chat_inline', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        messages: activeInlineChatMessages,
+                        job_context: activeInlineJob
+                    })
+                });
+                const data = await res.json();
+                
+                const typingEl = document.getElementById(typingId);
+                if(typingEl) typingEl.remove();
+                
+                let reply = data.reply || "Error generating response.";
+                activeInlineChatMessages.push({ role: 'assistant', content: reply });
+                
+                // Allow Groq to return bolded text and render roughly in simple markdown
+                let formattedReply = reply.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                
                 msgs.innerHTML += `
                     <div class="mb-4 flex">
                         <div class="bg-gradient-to-r from-blue-900/60 to-blue-800/40 border border-blue-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(59,130,246,0.15)] leading-relaxed">
-                            I'm currently a prototype inline-chat! In the fully integrated version, I will read the job description and answer your specific questions.
+                            <i class="fas fa-magic text-emerald-400 mr-2"></i>${formattedReply}
                         </div>
                     </div>
                 `;
                 msgs.scrollTop = msgs.scrollHeight;
-            }, 1000);
+                
+            } catch (err) {
+                console.error(err);
+                const typingEl = document.getElementById(typingId);
+                if(typingEl) typingEl.remove();
+                msgs.innerHTML += `
+                    <div class="mb-4 flex">
+                        <div class="bg-red-900/60 border border-red-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(239,68,68,0.15)] leading-relaxed">
+                            API Error occurred.
+                        </div>
+                    </div>
+                `;
+                msgs.scrollTop = msgs.scrollHeight;
+            }
         }
 
         function initChat(id, pane) {
             const job = mockJobs.find(j => j.id == id);
+            activeInlineJob = {
+                title: job.title,
+                company: job.company,
+                description: job.fullDesc,
+                requirements: job.reqs
+            };
+            activeInlineChatMessages = []; // reset memory
+            
             pane.innerHTML = `
                 <div class="px-5 py-3 border-b border-white/10 bg-black/40 flex items-center justify-between">
                     <h3 class="text-sm font-black text-blue-400 uppercase tracking-widest">Coach's Insight</h3>
                     <button onclick="closeInlineChat()" class="text-gray-400 hover:text-white transition"><i class="fas fa-times"></i></button>
                 </div>
                 <div class="flex-1 p-5 overflow-y-auto flex flex-col" id="job-chat-messages">
-                    <div class="flex items-center gap-2 text-gray-500 text-sm mb-4" id="typing-indicator">
-                        <i class="fas fa-circle-notch fa-spin text-blue-400"></i> Coach is analyzing fit...
-                    </div>
+                    <!-- Chat starts empty, we auto-trigger an initial analysis -->
                 </div>
                 <div class="p-3 border-t border-white/10 bg-black/20">
                     <div class="input-wrapper !bg-black/30" style="align-items: center; border-radius: 20px; padding: 5px 10px;">
                         <textarea id="job-chat-input" class="w-full bg-transparent text-white text-sm outline-none resize-none px-2" rows="1" placeholder="Ask the Coach..."></textarea>
-                        <button class="send-icon-btn" style="width: 32px; height: 32px; flex-shrink: 0;" onclick="sendJobChat()"><i class="fas fa-arrow-up text-xs"></i></button>
+                        <button class="send-icon-btn" style="width: 32px; height: 32px; flex-shrink: 0;" onclick="sendJobChat(false)"><i class="fas fa-arrow-up text-xs"></i></button>
                     </div>
                 </div>
             `;
@@ -1023,28 +1080,13 @@
                 const input = document.getElementById('job-chat-input');
                 if(input) {
                     input.addEventListener('keypress', e => {
-                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); window.sendJobChat(); }
+                        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); window.sendJobChat(false); }
                     });
                 }
-            }, 100);
-
-            setTimeout(() => {
-                const typing = document.getElementById('typing-indicator');
-                if(typing) typing.remove();
                 
-                const msgs = document.getElementById('job-chat-messages');
-                if(msgs) {
-                    msgs.innerHTML += `
-                        <div class="mb-4 flex">
-                            <div class="bg-gradient-to-r from-blue-900/60 to-blue-800/40 border border-blue-500/30 text-white text-sm p-4 rounded-2xl rounded-tl-sm inline-block max-w-[90%] shadow-[0_0_15px_rgba(59,130,246,0.15)] leading-relaxed">
-                                <i class="fas fa-magic text-emerald-400 mr-1"></i> Based on your profile and this job's requirements: <br><br>
-                                ${job.insight}
-                            </div>
-                        </div>
-                    `;
-                    msgs.scrollTop = msgs.scrollHeight;
-                }
-            }, 1500);
+                // Trigger initial analysis automatically
+                window.sendJobChat(true);
+            }, 100);
         }
 
         // Delay attaching listeners until DOM is fully parsed
