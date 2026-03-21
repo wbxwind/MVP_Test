@@ -2,6 +2,8 @@ import os
 import json
 import re
 import random
+import time
+import threading
 import requests
 import urllib3
 from flask import Flask, render_template, request, jsonify
@@ -47,6 +49,169 @@ def home():
 def serve_animations(filename):
     from flask import send_from_directory
     return send_from_directory('animations', filename)
+
+def trigger_mock_update():
+    """Simulate HR status updates"""
+    if not supabase: return
+    try:
+        response = supabase.table("job_applications").select("*, jobs(company, title)").execute()
+        apps = response.data
+        if not apps: return
+        target = random.choice(apps)
+        
+        new_status = random.choice(["technical_interview", "offer", "cv_review", "rejected"])
+        feedbacks = [
+            "Strong profile, advance to next round.",
+            "Has good logic, but lacks architecture experience.",
+            "We love his practical project portfolio.",
+            "Lack of framework experience reported by Tech Lead."
+        ]
+        supabase.table("job_applications").update({
+            "status": new_status,
+            "mock_feedback": random.choice(feedbacks),
+            "is_notified": False
+        }).eq("id", target["id"]).execute()
+    except Exception as e:
+        print(f"Mock trigger error: {e}")
+
+def mock_update_loop():
+    print("🚀 [Auto-Mock] Automated loop started. Will update every 60s.")
+    while True:
+        time.sleep(60)
+        trigger_mock_update()
+
+# Start background HR simulator thread
+threading.Thread(target=mock_update_loop, daemon=True).start()
+
+@app.route('/api/applications', methods=['GET'])
+def get_applications():
+    if not supabase: return jsonify({"error": "Supabase not configured"}), 500
+    try:
+        profile_resp = supabase.table('profiles').select("id").order('id', desc=True).limit(1).execute()
+        profile_id = profile_resp.data[0]['id'] if profile_resp.data else None
+        
+        query = supabase.table("job_applications").select("id, status, mock_feedback, is_notified, updated_at, jobs(title, company)")
+        if profile_id: query = query.eq('profile_id', profile_id)
+        
+        response = query.order('updated_at', desc=True).execute()
+        apps = response.data or []
+        result = []
+        for app_data in apps:
+            job = app_data.get("jobs") or {}
+            result.append({
+                "id": app_data["id"],
+                "company": job.get("company", "Unknown Company"),
+                "title": job.get("title", "Unknown Role"),
+                "status": app_data.get("status", "postulated"),
+                "mock_feedback": app_data.get("mock_feedback", ""),
+                "is_notified": app_data.get("is_notified", True),
+                "updated_at": app_data.get("updated_at", ""),
+            })
+        return jsonify({"applications": result})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/apply', methods=['POST'])
+def apply_job():
+    if not hasattr(request, 'json') or not request.json:
+        return jsonify({"error": "Invalid request"}), 400
+    job_id = request.json.get("job_id")
+    if not job_id: return jsonify({"error": "No job ID provided"}), 400
+    try:
+        profile_resp = supabase.table('profiles').select("id").order('id', desc=True).limit(1).execute()
+        if not profile_resp.data: return jsonify({"error": "No profile found"}), 404
+        profile_id = profile_resp.data[0]['id']
+        
+        check = supabase.table("job_applications").select("id").eq("job_id", job_id).eq("profile_id", profile_id).execute()
+        if check.data: return jsonify({"message": "Already applied"})
+        
+        supabase.table("job_applications").insert({
+            "job_id": job_id,
+            "profile_id": profile_id,
+            "status": "postulated",
+            "is_notified": True
+        }).execute()
+        return jsonify({"success": True})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/api/has-updates', methods=['GET'])
+def has_updates():
+    if not supabase: return jsonify({"has_updates": False, "count": 0})
+    try:
+        profile_resp = supabase.table('profiles').select("id").order('id', desc=True).limit(1).execute()
+        if not profile_resp.data: return jsonify({"has_updates": False, "count": 0})
+        profile_id = profile_resp.data[0]['id']
+        
+        response = supabase.table("job_applications").select("id").eq("is_notified", False).eq('profile_id', profile_id).execute()
+        count = len(response.data)
+        return jsonify({"has_updates": count > 0, "count": count})
+    except:
+        return jsonify({"has_updates": False, "count": 0})
+
+@app.route('/api/check-status', methods=['GET'])
+def check_status():
+    if not supabase: return jsonify({"error": "Supabase not configured"}), 500
+    try:
+        profile_resp = supabase.table('profiles').select("id, nodes").order('id', desc=True).limit(1).execute()
+        if not profile_resp.data: return jsonify({"new_messages": False})
+        profile_id = profile_resp.data[0]['id']
+        nodes = profile_resp.data[0].get('nodes', [])
+        
+        response = supabase.table("job_applications").select("*, jobs(company, title)").eq("is_notified", False).eq('profile_id', profile_id).limit(1).execute()
+        apps = response.data
+        if not apps: return jsonify({"new_messages": False})
+            
+        app_data = apps[0]
+        company_name = app_data.get("jobs", {}).get("company", "Confidential Company")
+        role_title = app_data.get("jobs", {}).get("title", "Unknown Position")
+        status = app_data.get("status", "unknown")
+        
+        supabase.table("job_applications").update({"is_notified": True}).eq("id", app_data["id"]).execute()
+        
+        if status == 'cv_review': dynamic_instruction = "The company is now actively reviewing the CV and profile. Give him the news and provide 1 or 2 quick suggestions on what skills his profile highlights."
+        elif status == 'technical_interview': dynamic_instruction = "The company wants to move forward with a Technical Interview! Give him the great news briefly and a tip on what to focus on."
+        elif status == 'offer': dynamic_instruction = "The company has decided to make a JOB OFFER! Congratulate him enthusiastically but keep it professional."
+        elif status == 'rejected': dynamic_instruction = "The company decided not to move forward this time. Give him the news empathetically so he doesn't feel discouraged."
+        else: dynamic_instruction = "There is an update on the application. Share the news in a professional way."
+
+        prompt = f'''
+        Role: You are MiCoach, an empathetic professional career mentor.
+        Context:
+        - Company: {company_name}
+        - Role applied: {role_title}
+        - Internal HR Feedback: "{app_data.get('mock_feedback', '')}"
+        
+        User's Profile Data snippet: {json.dumps(nodes[:2], indent=2)}
+        
+        Instructions:
+        1. Greet them and mention the application to {company_name} for the {role_title} position.
+        2. {dynamic_instruction}
+        3. Explain what is happening naturally in conversation. Reply in 1 brief paragraph. No JSON.
+        '''
+
+        if not GROQ_API_KEY:
+            return jsonify({"new_messages": True, "company": company_name, "status": status, "message": "API key missing. There's an update!"})
+
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        headers = { "Authorization": f"Bearer {GROQ_API_KEY}", "Content-Type": "application/json" }
+        payload = {
+            "model": "llama-3.3-70b-versatile",
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.7
+        }
+        res = requests.post(url, headers=headers, json=payload, verify=False)
+        ai_message = res.json()["choices"][0]["message"]["content"]
+        
+        return jsonify({
+            "new_messages": True,
+            "company": company_name,
+            "status": status,
+            "message": ai_message
+        })
+    except Exception as e:
+        print(f"Error checking status: {e}")
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/api/get_profile', methods=['GET'])
 def get_profile():
@@ -296,4 +461,4 @@ def chat():
         return jsonify({"reply": "API Error. Check the Python terminal."}), 500
 
 if __name__ == '__main__':
-    app.run(debug=True, port=5000)
+    app.run(debug=True, port=5001)
